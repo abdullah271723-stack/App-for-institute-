@@ -74,20 +74,22 @@ header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;paddin
 <div id="app" class="hide">
 <header>
  <div class="bar">
-  <h1>Students<small id="count"></small></h1>
+  <h1><span id="ttl">Students</span><small id="count"></small></h1>
   <button class="ib" id="btnSettings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button class="ib" id="btnLock" aria-label="Lock now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
  </div>
+ <div id="stuHead">
  <div class="search">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
   <input id="q" type="search" placeholder="Search name, number, class, note" autocomplete="off" enterkeyhint="search">
   <button class="x hide" id="qx" aria-label="Clear search">×</button>
  </div>
  <div class="chips" id="chips"></div>
+ </div>
 </header>
 
 <style>
-main{max-width:760px;margin:0 auto;padding:12px 12px calc(110px + env(safe-area-inset-bottom))}
+main{max-width:760px;margin:0 auto;padding:12px 12px calc(170px + env(safe-area-inset-bottom))}
 .nudge{background:light-dark(#fff1e6,#2b1d14);border:1px solid light-dark(#f6c9a6,#5a3a22);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;display:flex;gap:10px;align-items:center}
 .nudge span{flex:1}
 .nudge button{border:0;background:var(--accent);color:#fff;border-radius:8px;min-height:38px;padding:0 12px;font-weight:600}
@@ -101,14 +103,118 @@ main{max-width:760px;margin:0 auto;padding:12px 12px calc(110px + env(safe-area-
 .empty{text-align:center;color:var(--mute);padding:56px 20px}
 .empty svg{width:84px;height:84px;color:var(--brand2);opacity:.6}
 .empty b{display:block;color:var(--ink);font-size:18px;margin:12px 0 4px}
-.fab{position:fixed;right:max(18px,calc(50% - 362px));bottom:calc(20px + env(safe-area-inset-bottom));height:58px;padding:0 22px 0 18px;border-radius:29px;border:0;background:var(--accent);color:#fff;font-weight:650;font-size:17px;display:flex;align-items:center;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.22);z-index:6}
+.fab{position:fixed;right:max(18px,calc(50% - 362px));bottom:calc(84px + env(safe-area-inset-bottom));height:58px;padding:0 22px 0 18px;border-radius:29px;border:0;background:var(--accent);color:#fff;font-weight:650;font-size:17px;display:flex;align-items:center;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.22);z-index:6}
 .fab svg{width:24px;height:24px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;max-width:200px;height:64px;border:0;background:none;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:600;position:relative}
+.tabs button svg{width:24px;height:24px}
+.tabs button.on{color:var(--brand2)}
+.tabs .badge{position:absolute;top:8px;left:calc(50% + 6px);min-width:20px;height:20px;border-radius:10px;background:var(--bad);color:#fff;font:700 12px/20px system-ui,sans-serif;font-style:normal;padding:0 5px}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.sum small{display:block;color:var(--mute);font-size:12px;line-height:1.3}
+.sum b{display:block;font-size:clamp(16px,4.6vw,21px);white-space:nowrap;margin-top:2px}
+.sum .r b{color:var(--bad)}.sum .g b{color:var(--ok)}
+.fh{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;margin:18px 2px 8px}
+.fh i{font-style:normal;font-size:13px;color:#fff;border-radius:10px;padding:1px 8px;background:var(--mute)}
+.fh.r i{background:var(--bad)}.fh.o i{background:var(--accent)}
+.frow{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.frow .who{width:100%;min-height:52px;display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;text-align:left}
+.frow .who span.late{color:var(--bad);font-weight:600}
+.fbtns{display:flex;gap:8px;margin-top:8px}
+.mini{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:14px;text-decoration:none;color:var(--ink)}
+.mini svg{width:18px;height:18px}
+.mini.wa{color:#1a8f4e}.mini.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.allclear{text-align:center;color:var(--mute);padding:28px 16px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.allclear b{display:block;color:var(--ok);font-size:18px;margin-bottom:4px}
+.pay{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pay:last-child{border:0}.pay div{flex:1}.pay small{display:block;color:var(--mute);font-size:13px}
+.pay button{width:40px;height:40px;border-radius:50%;border:0;background:none;color:var(--mute);font-size:20px}
+.sum.s2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.esearch{margin-bottom:8px}
+.fchips{display:flex;gap:8px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
+.fchips button{flex:none;min-height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;color:var(--mute)}
+.fchips button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:1px}
+.pill.new{background:light-dark(#e3eef1,#17333b);color:var(--brand2)}.pill.follow{background:light-dark(#fff1e6,#3a2516);color:var(--accent)}
+.pill.joined{background:light-dark(#e3f4ec,#123425);color:var(--ok)}.pill.lost{background:var(--line);color:var(--mute)}
+.log{border-left:3px solid var(--line);padding:2px 0 2px 12px;margin:10px 0}
+.log small{display:block;color:var(--mute);font-size:13px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.tabs .badge.dot{min-width:12px;height:12px;padding:0;top:12px;left:calc(50% + 10px)}
+.calhead{display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px}
+.calhead b{font-size:17px}
+.ib2{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:24px;line-height:1}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .wd{font-size:12px;color:var(--mute);text-align:center;font-weight:600;padding:2px 0}
+.cal .d{aspect-ratio:1/1.05;border-radius:10px;border:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:600;padding:0;min-height:40px}
+.cal .d small{font-size:11px;font-weight:700;color:var(--mute);line-height:1.1}
+.cal .d.empty{visibility:hidden}
+.cal .d.today{outline:2px solid var(--accent);outline-offset:-2px}
+.cal .d.p{background:var(--ok);border-color:var(--ok);color:#fff}.cal .d.p small{color:#e6fff3}
+.cal .d.a{background:var(--bad);border-color:var(--bad);color:#fff}.cal .d.a small{color:#ffe3e0}
+.cal .d.h{background:var(--line);color:var(--mute)}
+.cal .d.has small{color:var(--ok)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:8px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tday{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 14px;margin-top:10px}
+.tday button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;min-height:46px;border:0;background:none;padding:0;text-align:left;border-bottom:1px solid var(--line)}
+.tday button:last-child{border:0}.tday small{color:var(--mute)}
+#att{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.atop{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--brand);color:#fff}
+.atop .at{flex:1;text-align:center}.atop b{display:block;font-size:17px}.atop span{font-size:14px;opacity:.85}
+.ib3{width:44px;height:44px;border-radius:22px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:24px}
+.ib3.txt{width:auto;padding:0 14px;font-size:15px;font-weight:600}.ib3:disabled{opacity:.35}
+.aprog{height:5px;background:var(--line)}.aprog i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
+#aBody{flex:1;display:flex;flex-direction:column;min-height:0}
+.astage{flex:1;position:relative;margin:18px auto 8px;width:min(92vw,400px);min-height:0}
+.acard{position:absolute;inset:0;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:0 10px 30px rgba(0,0,0,.16);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;touch-action:none;user-select:none;transition:transform .22s ease-out,opacity .22s}
+.acard.back{transform:scale(.94) translateY(14px);opacity:.7;box-shadow:none}
+.acard .ph{width:min(58vw,230px);height:min(58vw,230px);border-radius:50%;object-fit:cover;display:grid;place-items:center;color:#fff;font-size:72px;font-weight:700;pointer-events:none}
+.acard h3{font-size:26px;margin:18px 0 2px;text-align:center}.acard p{margin:0;color:var(--mute)}
+.stamp{position:absolute;top:26px;font:800 26px/1 system-ui,sans-serif;padding:6px 12px;border:4px solid;border-radius:10px;opacity:0;pointer-events:none}
+.stamp.sp{left:22px;color:var(--ok);transform:rotate(-14deg)}.stamp.sa{right:22px;color:var(--bad);transform:rotate(14deg)}
+.abtns{display:flex;justify-content:center;gap:40px;padding:10px 0 22px}
+.abtns button{width:84px;height:84px;border-radius:50%;border:0;color:#fff;font-size:38px;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.abtns .no{background:var(--bad)}.abtns .yes{background:var(--ok)}
+.ahint{text-align:center;font-size:13px;color:var(--mute);margin:0 0 4px}
+.rev{flex:1;overflow:auto;padding:16px 14px calc(100px + env(safe-area-inset-bottom))}
+.rrow{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.rrow .av{width:42px;height:42px;font-size:15px}
+.rrow .nm{flex:1;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tog{min-width:92px;min-height:40px;border-radius:20px;border:0;font-weight:700;font-size:14px;color:#fff;background:var(--mute)}
+.tog.p{background:var(--ok)}.tog.a{background:var(--bad)}
+.rwa{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#1a8f4e;border:1px solid var(--line)}
+.rwa svg{width:20px;height:20px}
+.rsave{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);display:flex;gap:10px}
+.rsave .btn{flex:1;min-height:52px}
 </style>
 <main>
- <div id="nudge"></div>
- <div id="list"></div>
+ <div id="stuView"><div id="nudge"></div><div id="list"></div></div>
+ <div id="feesView" class="hide"></div>
+ <div id="attView" class="hide">
+  <button class="btn pri" id="aTake" style="width:100%;min-height:56px;font-size:17px">Take attendance</button>
+  <div id="aToday"></div>
+  <div class="calhead"><button class="ib2" id="cPrev" aria-label="Previous month">‹</button><b id="cTitle"></b><button class="ib2" id="cNext" aria-label="Next month">›</button></div>
+  <div id="cGrid"></div>
+  <p class="hint">Tap a day to see who came. Numbers show present out of marked.</p>
+ </div>
+ <div id="enqView" class="hide">
+  <div class="sum s2" id="enqSum"></div>
+  <div id="enqDue"></div>
+  <div class="fh">All enquiries</div>
+  <div class="esearch"><input id="eq" class="inp" type="search" placeholder="Search name, number, class" autocomplete="off"></div>
+  <div class="fchips" id="eChips"></div>
+  <div id="enqList"></div>
+ </div>
 </main>
-<button class="fab" id="btnAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add student</button>
+<button class="fab" id="btnAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg><span id="fabTxt">Add student</span></button>
+<nav class="tabs" id="tabs">
+ <button data-t="students" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c3.2-.4 5.5 1.8 5.5 5"/></svg>Students</button>
+ <button data-t="fees"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 4h10M7 8.5h10M7 4c4.5 0 6 2 6 4.5S10.5 13 7 13l8 7"/></svg>Fees<i class="badge hide" id="feeBadge"></i></button>
+ <button data-t="enq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16v11H9l-5 4z"/><path d="M12 8.2a1.8 1.8 0 1 1 1.6 2.6c-.9.2-1.6.7-1.6 1.6M12 14.2v.1"/></svg>Enquiries<i class="badge hide" id="enqBadge"></i></button>
+ <button data-t="att"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg>Attendance<i class="badge dot hide" id="attBadge"></i></button>
+</nav>
 </div>
 
 <style>
@@ -135,6 +241,7 @@ textarea.inp{min-height:84px;resize:vertical}
 .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
 .err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
 .big{display:block;width:160px;height:160px;border-radius:50%;margin:4px auto 12px;object-fit:cover;font-size:52px}
+div.big{display:grid;place-items:center}
 .dname{text-align:center;font-size:22px;font-weight:650;margin:0}
 .dcls{text-align:center;color:var(--mute);margin:2px 0 16px}
 .bigcall{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;border-radius:14px;background:var(--ok);color:#fff;font-weight:650;font-size:18px;text-decoration:none}
@@ -148,9 +255,15 @@ textarea.inp{min-height:84px;resize:vertical}
 .set .btn{text-align:left;display:flex;justify-content:space-between;align-items:center;min-height:54px}
 .set .btn small{color:var(--mute);font-weight:400}
 .sec{font-size:13px;color:var(--mute);margin:16px 0 4px;font-weight:600}
+#toast button{border:0;background:none;color:#ffb98a;font-weight:700;min-height:36px;padding:0 4px}
 select.inp{appearance:auto}
-#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14201f;color:#fff;padding:12px 18px;border-radius:24px;font-size:15px;z-index:60;max-width:90vw;text-align:center}
+#toast{position:fixed;left:50%;width:max-content;bottom:calc(156px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;transform:translateX(-50%);background:#14201f;color:#fff;padding:12px 18px;border-radius:24px;font-size:15px;z-index:60;max-width:90vw;text-align:center}
 </style>
+<div id="att" class="hide" role="dialog" aria-modal="true">
+ <div class="atop"><button class="ib3" id="aClose" aria-label="Close">×</button><div class="at"><b id="aTitle"></b><span id="aCount"></span></div><button class="ib3 txt" id="aUndo">Undo</button></div>
+ <div class="aprog"><i id="aBar"></i></div>
+ <div id="aBody"></div>
+</div>
 <div id="sheetWrap" class="hide"><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" class="hide" role="status"></div>
 <input type="file" id="importFile" accept="application/json,.json" class="hide">
@@ -166,12 +279,51 @@ const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let toastT;
-function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),2600)}
+function toast(m,act,fn){const t=$('#toast');t.innerHTML='';const sp=document.createElement('span');sp.textContent=m;t.append(sp);
+ if(act){const b=document.createElement('button');b.textContent=act;b.onclick=()=>{t.classList.add('hide');fn()};t.append(b)}
+ t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),act?6000:2600)}
 const ICON={
  phone:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>',
  user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',
+ chat:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.5-3.9-4.7-4.1-.1-.2-1.1-1.5-1.1-2.9s.7-2.1 1-2.4c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.3 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.4z"/></svg>',
+ note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
+ tick:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
  people:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c3.2-.4 5.5 1.8 5.5 5"/></svg>'
 };
+
+/* ---------- fee helpers ---------- */
+const pad2=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+const parseD=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const validD=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
+const T0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const dueIn=(y,m,day)=>new Date(y,m,Math.min(day,new Date(y,m+1,0).getDate()));
+const pKey=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const monName=p=>{const [y,m]=p.split('-').map(Number);return MON[m-1]+' '+y};
+const fmtD=d=>d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
+const money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
+const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+const hasFee=s=>validD(s.admDate)&&Number(s.fee)>0;
+/* every unpaid month whose due date is on or before `until` */
+function unpaid(s,until){
+ if(!hasFee(s))return[];
+ const day=parseD(s.admDate).getDate(),from=parseD(validD(s.feeFrom)?s.feeFrom:s.admDate);
+ const paid=new Set((s.payments||[]).map(x=>x.p));const out=[];let y=from.getFullYear(),m=from.getMonth();
+ for(let i=0;i<600;i++){const due=dueIn(y,m,day);if(due>until)break;
+  if(due>=from&&!paid.has(pKey(due)))out.push({s,due,p:pKey(due),amt:Number(s.fee)});
+  if(++m>11){m=0;y++}}
+ return out}
+function nextDue(s){return unpaid(s,addDays(T0(),800))[0]||null}
+/* default "count fees from": admission date if recent, else this month's due date */
+function defaultFrom(adm){const a=parseD(adm),t=T0();if(t-a<32*864e5)return adm;
+ const d=dueIn(t.getFullYear(),t.getMonth(),a.getDate());return ymd(d)}
+const waNum=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===11&&d[0]==='0')d=d.slice(1);if(d.length===10)d='91'+d;return d};
+let signName='';
+function waLink(x){const s=x.s,to=s.parentPhone||s.phone;
+ const msg=`Dear ${s.parentPhone?'Parent':s.name}, this is a gentle reminder that the fee of ${money(x.amt)} for ${monName(x.p)}${s.parentPhone?' for '+s.name:''} was due on ${fmtD(x.due)}. Kindly pay at the earliest. Thank you.`+(signName?`\n- ${signName}`:'');
+ return `https://wa.me/${waNum(to)}?text=${encodeURIComponent(msg)}`}
 
 /* ---------- storage (IndexedDB) ---------- */
 let db;
@@ -203,9 +355,9 @@ async function dekFromPin(keys,pin){const k=await kdf(pin,unb64(keys.pinSalt),ke
 async function dekFromRC(keys,code){const k=await kdf(normRC(code),unb64(keys.rcSalt),keys.rcIter);return unseal(k,keys.byRc)}
 
 /* ---------- state ---------- */
-let keys=null,dekRaw=null,dek=null,students=[],query='',cls='',hiddenAt=0;
+let keys=null,dekRaw=null,dek=null,students=[],enqs=[],atts=[],calM=null,query='',cls='',hiddenAt=0,tab='students',eq='',eFilter='open';
 const AUTOLOCK_DEFAULT=60;
-/* VIEWS: today only "students". A future "lectures" view gets its own store and tab here. */
+/* VIEWS: students, fees, enquiries, attendance. Enquiries (kind:'enq') and attendance days (kind:'att') share the encrypted 'students' store. Next: lectures. */
 
 /* ---------- lock screen + PIN pad ---------- */
 const lockEl=$('#lock');
@@ -295,9 +447,11 @@ async function openWith(raw){
  dekRaw=raw;dek=await importDek(raw);
  const rows=await allRows(),out=[];let bad=0;
  for(const r of rows){try{out.push({id:r.id,...JSON.parse(td.decode(await unseal(dek,r)))})}catch{bad++}}
- students=out;hideLock();render();if(bad)toast(bad+' record(s) could not be read');
+ students=out.filter(x=>!x.kind);enqs=out.filter(x=>x.kind==='enq');atts=out.filter(x=>x.kind==='att');signName=(await getMeta('sign'))||'';hideLock();
+ const t=T0();setTab(students.some(x=>unpaid(x,t).length)?'fees':enqDue().length?'enq':'students');
+ if(bad)toast(bad+' record(s) could not be read');
 }
-function lock(){dekRaw=null;dek=null;students=[];$('#list').innerHTML='';lockScreen()}
+function lock(){closeAtt();dekRaw=null;dek=null;students=[];enqs=[];atts=[];$('#cGrid').innerHTML='';$('#aToday').innerHTML='';$('#enqList').innerHTML='';$('#enqDue').innerHTML='';$('#list').innerHTML='';$('#feesView').innerHTML='';lockScreen()}
 
 /* ---------- list ---------- */
 const COLORS=['#0f4c5c','#e36414','#5f0f40','#2a9d6f','#9a031e','#3a5a40','#6a4c93','#1d6fa3'];
@@ -320,7 +474,7 @@ function render(){
  else if(!list.length){$('#list').innerHTML=`<div class="empty"><b>No match</b>Nothing found for “${esc(query||cls)}”.</div>`}
  else $('#list').innerHTML=list.map(s=>`<div class="row"><button class="who" data-id="${esc(s.id)}">${avatar(s)}<div style="min-width:0"><b>${esc(s.name)}</b><span>${esc([s.cls,s.phone].filter(Boolean).join(' · '))}</span></div></button>
   ${s.phone?`<a class="call" href="tel:${esc(telOf(s.phone))}" aria-label="Call ${esc(s.name)}">${ICON.phone}</a>`:''}</div>`).join('');
- renderNudge();
+ renderNudge();renderFees();renderEnq();renderAttTab();
 }
 async function renderNudge(){
  const last=await getMeta('lastBackup');const el=$('#nudge');
@@ -329,9 +483,287 @@ async function renderNudge(){
  else el.innerHTML='';
 }
 
+/* ---------- fees ---------- */
+async function saveStudent(st){const {id,...rec}=st;await putRow({id,...await seal(dek,te.encode(JSON.stringify(rec)))});
+ const i=students.findIndex(x=>x.id===id);if(i>=0)students[i]=st;else students.push(st)}
+function feeRow(x,t){const s=x.s,late=Math.round((t-x.due)/864e5);
+ const when=late>0?`<span class="late">${late} day${late>1?'s':''} late</span>`:late===0?'<span class="late">Due today</span>':`<span>Due ${esc(fmtD(x.due))}</span>`;
+ return `<div class="frow"><button class="who" data-id="${esc(s.id)}">${avatar(s)}<div style="min-width:0"><b>${esc(s.name)}</b><span>${esc(money(x.amt))} · ${esc(monName(x.p))} fee</span>${when}</div></button>
+ <div class="fbtns"><a class="mini" href="tel:${esc(telOf(s.parentPhone||s.phone))}">${ICON.phone}Call</a>
+ <a class="mini wa" href="${esc(waLink(x))}" target="_blank" rel="noopener">${ICON.chat}WhatsApp</a>
+ <button class="mini ok" data-pay="${esc(s.id)}|${esc(x.p)}">${ICON.tick}Paid</button></div></div>`}
+function renderFees(){
+ const t=T0(),soon=addDays(t,3),ym=pKey(t),mEnd=new Date(t.getFullYear(),t.getMonth()+1,0);
+ const all=students.flatMap(s=>unpaid(s,soon)).sort((a,b)=>a.due-b.due||a.s.name.localeCompare(b.s.name));
+ const over=all.filter(x=>x.due<t),tod=all.filter(x=>+x.due===+t),up=all.filter(x=>x.due>t);
+ const n=over.length+tod.length,b=$('#feeBadge');b.textContent=n>99?'99+':n;b.classList.toggle('hide',!n);
+ if(tab!=='fees')return;
+ const got=students.reduce((a,s)=>a+(s.payments||[]).filter(x=>x.on.startsWith(ym)).reduce((c,x)=>c+Number(x.amt||0),0),0);
+ const pend=[...over,...tod].reduce((a,x)=>a+x.amt,0);
+ const later=students.flatMap(s=>unpaid(s,mEnd)).filter(x=>x.due>t).reduce((a,x)=>a+x.amt,0);
+ const noFee=students.filter(s=>!hasFee(s)).length;
+ const sec=(cl,title,list)=>list.length?`<div class="fh ${cl}">${title}<i>${list.length}</i></div>${list.map(x=>feeRow(x,t)).join('')}`:'';
+ $('#feesView').innerHTML=`<div class="sum"><div class="g"><small>Collected in ${esc(MON[t.getMonth()])}</small><b>${esc(money(got))}</b></div>
+ <div class="r"><small>Pending now</small><b>${esc(money(pend))}</b></div><div><small>Due later in ${esc(MON[t.getMonth()])}</small><b>${esc(money(later))}</b></div></div>
+ ${n?'':`<div class="allclear"><b>All clear today</b>No fees are due or overdue.</div>`}
+ ${sec('r','Overdue',over)}${sec('o','Due today',tod)}${sec('','Coming up (next 3 days)',up)}
+ ${noFee?`<p class="hint" style="margin-top:16px">${noFee} student${noFee>1?'s have':' has'} no fee set. Open a student and tap Edit to add the admission date and monthly fee.</p>`:''}`;
+}
+async function markPaid(id,p){const s=students.find(x=>x.id===id);if(!s)return;
+ const x=unpaid(s,addDays(T0(),800)).find(u=>u.p===p);if(!x)return;
+ const pay={p,amt:x.amt,on:ymd(new Date()),id:crypto.randomUUID()};
+ const ns={...s,payments:[...(s.payments||[]),pay]};
+ try{await saveStudent(ns);render();if(!$('#sheetWrap').classList.contains('hide'))showDetail(id);
+  toast(`${s.name}: ${monName(p)} marked paid`,'Undo',async()=>{const cur=students.find(z=>z.id===id);if(!cur)return;
+   await saveStudent({...cur,payments:(cur.payments||[]).filter(z=>z.id!==pay.id)});render();
+   if(!$('#sheetWrap').classList.contains('hide'))showDetail(id);toast('Undone')})}
+ catch{toast('Could not save. Try again.')}}
+function setTab(t){tab=t;
+ $('#tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+ $('#stuView').classList.toggle('hide',t!=='students');$('#feesView').classList.toggle('hide',t!=='fees');$('#enqView').classList.toggle('hide',t!=='enq');$('#attView').classList.toggle('hide',t!=='att');
+ $('#stuHead').classList.toggle('hide',t!=='students');$('#btnAdd').classList.toggle('hide',t==='fees'||t==='att');
+ $('#fabTxt').textContent=t==='enq'?'Add enquiry':'Add student';
+ $('#ttl').textContent={fees:'Fees',enq:'Enquiries',att:'Attendance'}[t]||'Students';$('#count').classList.toggle('hide',t!=='students');
+ render();window.scrollTo(0,0)}
+
+/* ---------- enquiries ---------- */
+const SOURCES=['Walk-in','Phone call','Reference','Social media','Other'];
+const STATUS={new:'New',follow:'Follow-up',joined:'Joined',lost:'Not interested'};
+const isOpen=e=>e.status==='new'||e.status==='follow';
+function enqDue(){const t=ymd(T0());return enqs.filter(e=>isOpen(e)&&validD(e.follow)&&e.follow<=t).sort((a,b)=>a.follow.localeCompare(b.follow))}
+async function saveEnq(e){const {id,...rec}=e;rec.kind='enq';await putRow({id,...await seal(dek,te.encode(JSON.stringify(rec)))});
+ const i=enqs.findIndex(x=>x.id===id);const full={id,...rec};if(i>=0)enqs[i]=full;else enqs.push(full)}
+function enqWa(e){const msg=`Hello ${e.parent||e.name}, thank you for your enquiry${e.interest?' about '+e.interest:''}. Please let us know if you have any questions or would like to visit.`+(signName?`\n- ${signName}`:'');
+ return `https://wa.me/${waNum(e.phone)}?text=${encodeURIComponent(msg)}`}
+function enqRow(e,showDue){const t=T0();let when='';
+ if(showDue){const late=Math.round((t-parseD(e.follow))/864e5);when=late>0?`<span class="late">Follow-up ${late} day${late>1?'s':''} late</span>`:'<span class="late">Follow-up today</span>'}
+ else if(isOpen(e)&&validD(e.follow))when=`<span>Follow-up ${esc(fmtD(parseD(e.follow)))}</span>`;
+ const sub=[e.interest,e.source,validD(e.date)?fmtD(parseD(e.date)):''].filter(Boolean).join(' · ');
+ return `<div class="frow"><button class="who" data-eid="${esc(e.id)}">${avatar(e)}<div style="min-width:0"><b>${esc(e.name)}<i class="pill ${esc(e.status)}">${esc(STATUS[e.status]||'')}</i></b><span>${esc(sub)}</span>${when}</div></button>
+ ${isOpen(e)?`<div class="fbtns"><a class="mini" href="tel:${esc(telOf(e.phone))}">${ICON.phone}Call</a><a class="mini wa" href="${esc(enqWa(e))}" target="_blank" rel="noopener">${ICON.chat}WhatsApp</a><button class="mini" data-note="${esc(e.id)}">${ICON.note}Note</button></div>`:''}</div>`}
+function renderEnq(){
+ const due=enqDue(),b=$('#enqBadge');b.textContent=due.length>99?'99+':due.length;b.classList.toggle('hide',!due.length);
+ if(tab!=='enq')return;
+ const ym=pKey(T0());
+ $('#enqSum').innerHTML=`<div><small>Enquiries in ${esc(MON[T0().getMonth()])}</small><b>${enqs.filter(e=>(e.date||'').startsWith(ym)).length}</b></div>
+ <div class="g"><small>Joined in ${esc(MON[T0().getMonth()])}</small><b>${enqs.filter(e=>e.status==='joined'&&(e.joinedOn||'').startsWith(ym)).length}</b></div>`;
+ $('#enqDue').innerHTML=due.length?`<div class="fh r">Follow-ups due<i>${due.length}</i></div>${due.map(e=>enqRow(e,true)).join('')}`:
+  (enqs.length?`<div class="allclear"><b>No follow-ups due today</b>You're up to date.</div>`:'');
+ const counts={open:enqs.filter(isOpen).length,joined:enqs.filter(e=>e.status==='joined').length,lost:enqs.filter(e=>e.status==='lost').length,all:enqs.length};
+ $('#eChips').innerHTML=[['open','Open'],['joined','Joined'],['lost','Not interested'],['all','All']].map(([k,l])=>`<button data-f="${k}" class="${k===eFilter?'on':''}">${l} (${counts[k]})</button>`).join('');
+ const q=eq.trim().toLowerCase(),qd=q.replace(/\D/g,''),dueIds=new Set(due.map(e=>e.id));
+ const list=enqs.filter(e=>(eFilter==='all'||(eFilter==='open'?isOpen(e):e.status===eFilter))&&
+  (!q||[e.name,e.parent,e.interest,e.note,e.source].some(v=>(v||'').toLowerCase().includes(q))||(qd.length>=3&&telOf(e.phone).includes(qd)))&&
+  !(eFilter==='open'&&!q&&dueIds.has(e.id)))
+  .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created);
+ $('#enqList').innerHTML=!enqs.length?`<div class="empty">${ICON.people}<b>No enquiries yet</b>Tap “Add enquiry” when someone asks about classes.</div>`:
+  list.length?list.map(e=>enqRow(e,false)).join(''):`<p class="hint" style="text-align:center;padding:20px">${q?'No match for “'+esc(eq)+'”.':eFilter==='open'&&due.length?'All open enquiries are in the follow-ups above.':'Nothing here.'}</p>`;
+}
+function showEnqForm(e){
+ const isNew=!e,t=ymd(T0());e=e||{name:'',phone:'',parent:'',interest:'',source:'Walk-in',date:t,follow:ymd(addDays(T0(),2)),status:'new',note:'',log:[]};
+ const ints=[...new Set([...classes(),...enqs.map(x=>(x.interest||'').trim())].filter(Boolean))].sort();
+ openSheet(`<h2>${isNew?'Add enquiry':'Edit enquiry'}<button class="close" aria-label="Close">×</button></h2>
+ <label class="f" for="eName">Name *</label><input class="inp" id="eName" autocomplete="off" value="${esc(e.name)}">
+ <label class="f" for="ePhone">Phone number *</label><input class="inp" id="ePhone" type="tel" inputmode="tel" autocomplete="off" value="${esc(e.phone)}">
+ <label class="f" for="ePar">Parent's name</label><input class="inp" id="ePar" autocomplete="off" value="${esc(e.parent||'')}">
+ <label class="f" for="eInt">Interested in (class or course)</label><input class="inp" id="eInt" list="intList" autocomplete="off" placeholder="e.g. Class 10 Maths" value="${esc(e.interest||'')}">
+ <datalist id="intList">${ints.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+ <label class="f" for="eSrc">How they heard about you</label><select class="inp" id="eSrc">${SOURCES.map(x=>`<option ${x===e.source?'selected':''}>${x}</option>`).join('')}</select>
+ <div class="grid2" style="margin-top:0"><div><label class="f" for="eDate">Enquiry date</label><input class="inp" id="eDate" type="date" value="${esc(e.date||t)}"></div>
+ <div><label class="f" for="eFol">Next follow-up</label><input class="inp" id="eFol" type="date" value="${esc(e.follow||'')}"></div></div>
+ <label class="f" for="eNote">Note</label><textarea class="inp" id="eNote" placeholder="e.g. Will decide after exams">${esc(e.note||'')}</textarea>
+ <div class="err" id="eErr"></div>
+ <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn pri" id="eSave">Save</button></div>`);
+ $('#eSave').onclick=async()=>{const name=$('#eName').value.trim(),phone=$('#ePhone').value.trim();
+  if(!name){$('#eErr').textContent='Please enter a name.';$('#eName').focus();return}
+  if(telOf(phone).replace('+','').length<5){$('#eErr').textContent='Please enter a valid phone number.';$('#ePhone').focus();return}
+  const now=Date.now();const ne={...e,id:e.id||crypto.randomUUID(),name,phone,parent:$('#ePar').value.trim(),interest:$('#eInt').value.trim(),source:$('#eSrc').value,
+   date:validD($('#eDate').value)?$('#eDate').value:t,follow:validD($('#eFol').value)?$('#eFol').value:'',note:$('#eNote').value.trim(),log:e.log||[],created:e.created||now,updated:now};
+  $('#eSave').disabled=true;try{await saveEnq(ne);if(isNew)closeSheet();else showEnq(ne.id);render();toast(isNew?'Enquiry saved':'Updated')}
+  catch{$('#eErr').textContent='Could not save. Try again.';$('#eSave').disabled=false}};
+ if(isNew)setTimeout(()=>$('#eName')?.focus(),250);
+}
+function showEnq(id){const e=enqs.find(x=>x.id===id);if(!e)return;
+ const log=[...(e.log||[])].reverse();
+ openSheet(`<h2><span></span><button class="close" aria-label="Close">×</button></h2>
+ ${avatar(e,'av big')}<p class="dname">${esc(e.name)}</p><p class="dcls"><i class="pill ${esc(e.status)}" style="margin:0">${esc(STATUS[e.status])}</i></p>
+ <div class="fbtns"><a class="mini" href="tel:${esc(telOf(e.phone))}">${ICON.phone}Call</a><a class="mini wa" href="${esc(enqWa(e))}" target="_blank" rel="noopener">${ICON.chat}WhatsApp</a></div>
+ <div class="kv"><div><small>Phone</small><p>${esc(e.phone)}</p></div>${e.parent?`<div><small>Parent's name</small><p>${esc(e.parent)}</p></div>`:''}
+ ${e.interest?`<div><small>Interested in</small><p>${esc(e.interest)}</p></div>`:''}<div><small>Heard about you</small><p>${esc(e.source||'—')}</p></div>
+ <div><small>Enquiry date</small><p>${validD(e.date)?esc(fmtD(parseD(e.date))):'—'}</p></div>
+ ${isOpen(e)?`<div><small>Next follow-up</small><p>${validD(e.follow)?esc(fmtD(parseD(e.follow))):'Not set'}</p></div>`:''}
+ ${e.status==='joined'&&e.joinedOn?`<div><small>Joined on</small><p>${esc(fmtD(parseD(e.joinedOn)))}</p></div>`:''}
+ ${e.note?`<div><small>Note</small><p>${esc(e.note)}</p></div>`:''}</div>
+ <div class="sec">Follow-up history</div>${log.length?log.map(l=>`<div class="log">${esc(l.text)}<small>${esc(fmtD(parseD(l.on)))}</small></div>`).join(''):'<p class="hint">No follow-up notes yet.</p>'}
+ ${isOpen(e)?`<div class="grid2"><button class="btn pri" id="qNote">Add follow-up note</button><button class="btn" id="qJoin" style="color:var(--ok)">Joined → make student</button>
+ <button class="btn" id="qLost">Not interested</button><button class="btn" id="qEdit">Edit</button></div>`:
+ `<div class="grid2"><button class="btn" id="qOpen">Reopen</button><button class="btn" id="qEdit">Edit</button></div>`}
+ <div class="acts"><button class="btn dan" id="qDel">Delete enquiry</button></div>`);
+ $('#qEdit').onclick=()=>showEnqForm(e);
+ $('#qDel').onclick=()=>ask('Delete enquiry?',`${e.name}'s enquiry and its notes will be removed.`,'Delete',async()=>{await delRow(e.id);enqs=enqs.filter(x=>x.id!==e.id);closeSheet();render();toast('Deleted')},true);
+ if(isOpen(e)){
+  $('#qNote').onclick=()=>showNote(e.id);
+  $('#qLost').onclick=async()=>{await saveEnq({...e,status:'lost',updated:Date.now()});render();showEnq(e.id);toast('Marked not interested')};
+  $('#qJoin').onclick=()=>{const t=ymd(T0());showForm(null,{name:e.name,phone:e.phone,cls:e.interest||'',admDate:t,feeFrom:t,note:e.parent?`Parent: ${e.parent}`:''},
+   async st=>{await saveEnq({...e,status:'joined',joinedOn:t,studentId:st.id,follow:'',updated:Date.now()});toast(`${st.name} added as a student`)})};
+ }else $('#qOpen').onclick=async()=>{await saveEnq({...e,status:'follow',updated:Date.now()});render();showEnq(e.id);toast('Reopened')};
+}
+function showNote(id){const e=enqs.find(x=>x.id===id);if(!e)return;
+ openSheet(`<h2>Follow-up: ${esc(e.name)}<button class="close" aria-label="Close">×</button></h2>
+ <label class="f" for="nTxt">What was discussed?</label><textarea class="inp" id="nTxt" placeholder="e.g. Called, parent will visit on Saturday"></textarea>
+ <label class="f" for="nNext">Next follow-up</label><input class="inp" id="nNext" type="date" value="${esc(ymd(addDays(T0(),3)))}">
+ <p class="hint">Clear the date if no more follow-up is needed.</p><div class="err" id="nErr"></div>
+ <div class="acts"><button class="btn" id="nBack">Back</button><button class="btn pri" id="nSave">Save note</button></div>`);
+ $('#nBack').onclick=()=>showEnq(id);setTimeout(()=>$('#nTxt')?.focus(),250);
+ $('#nSave').onclick=async()=>{const txt=$('#nTxt').value.trim();if(!txt){$('#nErr').textContent='Please write a short note.';return}
+  const nx=$('#nNext').value;$('#nSave').disabled=true;
+  await saveEnq({...e,status:'follow',follow:validD(nx)?nx:'',log:[...(e.log||[]),{id:crypto.randomUUID(),on:ymd(new Date()),text:txt}],updated:Date.now()});
+  render();showEnq(id);toast('Note saved')};
+}
+
+/* ---------- attendance ---------- */
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const ALL='';
+const batchName=b=>b===ALL?'All students':b;
+function dayIndex(){const m=new Map();
+ for(const r of atts){if(!validD(r.date))continue;const d=m.get(r.date)||{p:new Set(),a:new Set(),hol:false,recs:[]};
+  if(r.holiday)d.hol=true;else{(r.present||[]).forEach(i=>d.p.add(i));(r.absent||[]).forEach(i=>d.a.add(i));d.recs.push(r)}m.set(r.date,d)}
+ for(const d of m.values())for(const i of d.p)d.a.delete(i);return m}
+function calGrid(y,m,cell){const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate();let h=WD.map(w=>`<div class="wd">${w[0]}</div>`).join('');
+ for(let i=0;i<first;i++)h+='<div class="d empty"></div>';for(let d=1;d<=n;d++)h+=cell(ymd(new Date(y,m,d)),d);return `<div class="cal">${h}</div>`}
+const stuOf=b=>students.filter(s=>b===ALL||(s.cls||'').trim()===b).sort((a,c)=>a.name.localeCompare(c.name));
+const findRec=(date,b)=>atts.find(r=>!r.holiday&&r.date===date&&r.batch===b);
+async function saveAtt(r){const {id,...rec}=r;rec.kind='att';await putRow({id,...await seal(dek,te.encode(JSON.stringify(rec)))});
+ const i=atts.findIndex(x=>x.id===id);const full={id,...rec};if(i>=0)atts[i]=full;else atts.push(full)}
+async function delAtt(id){await delRow(id);atts=atts.filter(x=>x.id!==id)}
+function attDue(){const t=new Date();if(t.getHours()<10||t.getDay()===0||!students.length)return false;const d=ymd(t);return !atts.some(r=>r.date===d)}
+
+function renderAttTab(){
+ $('#attBadge').classList.toggle('hide',!attDue());
+ if(tab!=='att')return;
+ const t=T0(),td=ymd(t);if(!calM)calM=new Date(t.getFullYear(),t.getMonth(),1);
+ const idx=dayIndex(),today=idx.get(td);
+ const recs=atts.filter(r=>r.date===td&&!r.holiday);
+ $('#aToday').innerHTML=today&&today.hol?`<div class="tday"><button data-day="${td}"><span><b>Today is marked as a holiday</b></span><small>Change ›</small></button></div>`:
+  recs.length?`<div class="tday">${recs.map(r=>`<button data-edit="${esc(r.id)}"><span><b>${esc(batchName(r.batch))}</b><br><small>Present ${(r.present||[]).length} · Absent ${(r.absent||[]).length}</small></span><small>Edit ›</small></button>`).join('')}</div>`:
+  `<p class="hint" style="text-align:center">Today's attendance is not taken yet.</p>`;
+ const y=calM.getFullYear(),m=calM.getMonth();$('#cTitle').textContent=MON[m]+' '+y;
+ $('#cGrid').innerHTML=calGrid(y,m,(ds,d)=>{const x=idx.get(ds),tc=ds===td?' today':'';
+  if(!x)return `<button class="d${tc}" data-day="${ds}">${d}</button>`;
+  if(x.hol)return `<button class="d h${tc}" data-day="${ds}">${d}<small>Hol</small></button>`;
+  return `<button class="d has${tc}" data-day="${ds}">${d}<small>${x.p.size}/${x.p.size+x.a.size}</small></button>`})+
+  `<div class="legend"><span><i style="background:var(--line)"></i>Holiday</span><span><i style="border:2px solid var(--accent)"></i>Today</span></div>`;
+}
+function stuCal(s,mStart){
+ const idx=dayIndex(),y=mStart.getFullYear(),m=mStart.getMonth(),td=ymd(T0());let p=0,a=0;
+ const g=calGrid(y,m,(ds,d)=>{const x=idx.get(ds);let c='';
+  if(x&&x.hol)c=' h';else if(x&&x.p.has(s.id)){c=' p';p++}else if(x&&x.a.has(s.id)){c=' a';a++}
+  return `<div class="d${c}${ds===td?' today':''}">${d}</div>`});
+ const pct=p+a?Math.round(p*100/(p+a)):null;
+ return `<div class="sec">Attendance</div><div class="calhead" style="margin-top:4px"><button class="ib2" data-sm="${y}|${m-1}" aria-label="Previous month">‹</button>
+ <b>${MON[m]} ${y}</b><button class="ib2" data-sm="${y}|${m+1}" aria-label="Next month">›</button></div>
+ <p style="margin:0 0 8px;font-weight:600">${pct===null?'<span class="hint">No attendance marked this month.</span>':`Present ${p} of ${p+a} day${p+a>1?'s':''} · ${pct}%`}</p>${g}
+ <div class="legend"><span><i style="background:var(--ok)"></i>Present</span><span><i style="background:var(--bad)"></i>Absent</span><span><i style="background:var(--line)"></i>Holiday / not marked</span></div>
+ ${a?`<p class="hint">Absent on: ${esc(atts.length?[...idx].filter(([k,v])=>k.startsWith(y+'-'+pad2(m+1))&&v.a.has(s.id)).map(([k])=>parseD(k).getDate()).sort((x,z)=>x-z).map(ord).join(', '):'')}</p>`:''}`}
+
+/* choose class, then cards */
+function startAtt(){
+ if(!students.length){toast('Add students first');return}
+ const t=ymd(T0()),opts=[ALL,...classes()];
+ openSheet(`<h2>Take attendance<button class="close" aria-label="Close">×</button></h2>
+ <label class="f" for="aDate">Date</label><input class="inp" id="aDate" type="date" value="${t}" max="${t}">
+ <div class="sec">Class or batch</div><div class="set" id="aPick"></div>`);
+ const draw=()=>{const d=$('#aDate').value||t;$('#aPick').innerHTML=opts.map(b=>{const r=findRec(d,b),n=stuOf(b).length;
+  return `<button class="btn" data-b="${esc(b)}" ${n?'':'disabled'}>${esc(batchName(b))} <small>${r?`Done · ${(r.present||[]).length}/${n} · edit`:n+' student'+(n>1?'s':'')}</small></button>`}).join('')};
+ draw();$('#aDate').onchange=draw;
+ $('#aPick').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;const d=validD($('#aDate').value)?$('#aDate').value:t;
+  const r=findRec(d,b.dataset.b);toAtt();openRun(d,b.dataset.b,r,!!r)};
+}
+let run=null,attOpen=false;
+function toAtt(){$('#sheetWrap').classList.add('hide');$('#sheet').innerHTML='';
+ if(sheetOpen){sheetOpen=false}else history.pushState({att:1},'');attOpen=true;$('#att').classList.remove('hide');document.body.style.overflow='hidden'}
+function closeAtt(){if(!attOpen)return;attOpen=false;run=null;$('#att').classList.add('hide');$('#aBody').innerHTML='';document.body.style.overflow='';history.back()}
+window.addEventListener('popstate',()=>{if(attOpen){attOpen=false;run=null;$('#att').classList.add('hide');$('#aBody').innerHTML='';document.body.style.overflow=''}});
+function openRun(date,batch,rec,review){
+ const list=stuOf(batch),marks={};if(rec){(rec.present||[]).forEach(i=>marks[i]='p');(rec.absent||[]).forEach(i=>marks[i]='a')}
+ run={date,batch,list,marks,idx:0,hist:[],rec,dirty:false};
+ $('#aTitle').textContent=batchName(batch);$('#aClose').onclick=()=>{if(run&&run.dirty)ask2();else closeAtt()};
+ if(review)showReview();else showCard();
+}
+function ask2(){const b=$('#aBody');const keep=b.innerHTML;
+ b.insertAdjacentHTML('beforeend',`<div id="aAsk" style="position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:40;padding:20px"><div style="background:var(--bg);border-radius:16px;padding:18px;max-width:340px"><b style="font-size:18px">Leave without saving?</b><p>The marks you made for this class will be lost.</p><div class="acts"><button class="btn" id="aStay">Stay</button><button class="btn dan fill" id="aLeave">Leave</button></div></div></div>`);
+ $('#aStay').onclick=()=>$('#aAsk').remove();$('#aLeave').onclick=()=>closeAtt()}
+function cardHTML(st,cls){return `<div class="acard ${cls}">${st.photo?`<img class="ph" src="${esc(st.photo)}" alt="">`:`<div class="ph" style="background:${colorFor(st.name)}">${esc(initials(st.name))}</div>`}
+ <h3>${esc(st.name)}</h3><p>${esc(st.cls||'')}</p><div class="stamp sp">PRESENT</div><div class="stamp sa">ABSENT</div></div>`}
+function showCard(){const r=run,n=r.list.length;
+ $('#aCount').textContent=`${fmtD(parseD(r.date))} · ${Math.min(r.idx+1,n)} of ${n}`;$('#aBar').style.width=(r.idx*100/n)+'%';
+ $('#aUndo').classList.remove('hide');$('#aUndo').disabled=!r.hist.length;$('#aUndo').onclick=undo;
+ if(r.idx>=n){showReview();return}
+ const st=r.list[r.idx],nx=r.list[r.idx+1];
+ $('#aBody').innerHTML=`<div class="astage">${nx?cardHTML(nx,'back'):''}${cardHTML(st,'top')}</div>
+ <p class="ahint">Swipe right for present, left for absent</p>
+ <div class="abtns"><button class="no" id="aNo" aria-label="Absent">✗</button><button class="yes" id="aYes" aria-label="Present">✓</button></div>`;
+ const card=$('#aBody .acard.top');bindSwipe(card,dec);
+ $('#aNo').onclick=()=>dec('a');$('#aYes').onclick=()=>dec('p');
+}
+function dec(v){const r=run;if(!r||r.busy||r.idx>=r.list.length)return;r.busy=true;const st=r.list[r.idx];
+ r.hist.push([st.id,r.marks[st.id]]);r.marks[st.id]=v;r.dirty=true;
+ const card=$('#aBody .acard.top'),dir=v==='p'?1:-1;
+ if(card){card.style.transition='transform .25s ease-in,opacity .25s';card.querySelector(v==='p'?'.sp':'.sa').style.opacity=1;
+  card.style.transform=`translateX(${dir*130}vw) rotate(${dir*24}deg)`;card.style.opacity='0'}
+ if(navigator.vibrate)navigator.vibrate(v==='p'?15:[20,40,20]);
+ setTimeout(()=>{r.busy=false;r.idx++;if(run===r)showCard()},230)}
+function undo(){const r=run;if(!r||!r.hist.length)return;const [id,prev]=r.hist.pop();if(prev)r.marks[id]=prev;else delete r.marks[id];
+ r.idx=r.list.findIndex(x=>x.id===id);showCard()}
+function bindSwipe(card,cb){let x0=null,y0=0,dx=0;
+ const sp=card.querySelector('.sp'),sa=card.querySelector('.sa');
+ card.addEventListener('pointerdown',e=>{x0=e.clientX;y0=e.clientY;dx=0;card.setPointerCapture(e.pointerId);card.style.transition='none'});
+ card.addEventListener('pointermove',e=>{if(x0===null)return;dx=e.clientX-x0;
+  card.style.transform=`translateX(${dx}px) rotate(${dx/16}deg)`;sp.style.opacity=Math.max(0,Math.min(1,dx/90));sa.style.opacity=Math.max(0,Math.min(1,-dx/90))});
+ const end=()=>{if(x0===null)return;x0=null;card.style.transition='';
+  if(dx>90)cb('p');else if(dx<-90)cb('a');else{card.style.transform='';sp.style.opacity=0;sa.style.opacity=0}};
+ card.addEventListener('pointerup',end);card.addEventListener('pointercancel',end)}
+document.addEventListener('keydown',e=>{if(!attOpen||!run||$('#aAsk'))return;
+ if(e.key==='ArrowRight')dec('p');else if(e.key==='ArrowLeft')dec('a');else if((e.key==='z'||e.key==='Backspace')&&run.hist.length)undo()});
+function absentMsg(st,date){const msg=`Dear Parent, ${st.name} was absent from class on ${fmtD(parseD(date))}. Kindly let us know the reason. Thank you.`+(signName?`\n- ${signName}`:'');
+ return `https://wa.me/${waNum(st.parentPhone||st.phone)}?text=${encodeURIComponent(msg)}`}
+function showReview(){const r=run;$('#aBar').style.width='100%';$('#aUndo').classList.toggle('hide',!r.hist.length);$('#aUndo').disabled=!r.hist.length;
+ const P=r.list.filter(x=>r.marks[x.id]==='p').length,A=r.list.filter(x=>r.marks[x.id]==='a').length,U=r.list.length-P-A;
+ $('#aCount').textContent=`${fmtD(parseD(r.date))} · Review`;
+ const row=st=>{const m=r.marks[st.id];return `<div class="rrow">${avatar(st)}<span class="nm">${esc(st.name)}</span>
+  ${m==='a'?`<a class="rwa" href="${esc(absentMsg(st,r.date))}" target="_blank" rel="noopener" aria-label="WhatsApp parent">${ICON.chat}</a>`:''}
+  <button class="tog ${m||''}" data-tg="${esc(st.id)}">${m==='p'?'Present':m==='a'?'Absent':'Not marked'}</button></div>`};
+ const abs=r.list.filter(x=>r.marks[x.id]==='a'),rest=r.list.filter(x=>r.marks[x.id]!=='a');
+ $('#aBody').innerHTML=`<div class="rev"><div class="sum"><div class="g"><small>Present</small><b>${P}</b></div><div class="r"><small>Absent</small><b>${A}</b></div><div><small>Not marked</small><b>${U}</b></div></div>
+ ${abs.length?`<div class="fh r">Absent<i>${abs.length}</i></div>${abs.map(row).join('')}<p class="hint">Tap the WhatsApp button to message a parent.</p>`:''}
+ <div class="fh">Everyone</div>${rest.map(row).join('')}<p class="hint">Tap Present / Absent to switch.</p>
+ ${r.rec?`<button class="btn dan" id="aDel" style="width:100%;margin-top:14px">Delete this day's record</button>`:''}</div>
+ <div class="rsave">${r.rec?'':'<button class="btn" id="aAgain">Back to cards</button>'}<button class="btn pri" id="aSave">Save</button></div>`;
+ $('#aBody .rev').onclick=e=>{const b=e.target.closest('[data-tg]');if(!b)return;const id=b.dataset.tg;r.marks[id]=r.marks[id]==='p'?'a':'p';r.dirty=true;const y=$('#aBody .rev').scrollTop;showReview();$('#aBody .rev').scrollTop=y};
+ if($('#aAgain'))$('#aAgain').onclick=()=>{r.idx=Math.max(0,r.list.findIndex(x=>!r.marks[x.id]));if(r.idx<0||r.list.every(x=>r.marks[x.id]))r.idx=r.list.length-1;showCard()};
+ if($('#aDel'))$('#aDel').onclick=async()=>{await delAtt(r.rec.id);closeAtt();render();toast('Record deleted')};
+ $('#aSave').onclick=async()=>{$('#aSave').disabled=true;
+  const rec={id:r.rec?.id||crypto.randomUUID(),date:r.date,batch:r.batch,present:r.list.filter(x=>r.marks[x.id]==='p').map(x=>x.id),absent:r.list.filter(x=>r.marks[x.id]==='a').map(x=>x.id),updated:Date.now()};
+  try{await saveAtt(rec);closeAtt();render();toast(`Saved: ${rec.present.length} present, ${rec.absent.length} absent`)}catch{toast('Could not save. Try again.');$('#aSave').disabled=false}};
+}
+function showDay(ds){const idx=dayIndex(),x=idx.get(ds),hol=atts.find(r=>r.holiday&&r.date===ds),recs=atts.filter(r=>!r.holiday&&r.date===ds);
+ const nm=id=>(students.find(z=>z.id===id)||{}).name;
+ openSheet(`<h2>${esc(fmtD(parseD(ds)))}<button class="close" aria-label="Close">×</button></h2>
+ ${hol?'<p><b>Marked as a holiday.</b></p>':''}
+ ${recs.length?recs.map(r=>{const pr=(r.present||[]).map(nm).filter(Boolean),ab=(r.absent||[]).map(nm).filter(Boolean);
+  return `<div class="kv" style="margin-top:10px"><div><small>${esc(batchName(r.batch))}</small><p><b style="color:var(--ok)">${pr.length} present</b> · <b style="color:var(--bad)">${ab.length} absent</b></p></div>
+  ${ab.length?`<div><small>Absent</small><p>${esc(ab.join(', '))}</p></div>`:''}${pr.length?`<div><small>Present</small><p>${esc(pr.join(', '))}</p></div>`:''}
+  <div><button class="btn" style="width:100%" data-edit="${esc(r.id)}">Edit ${esc(batchName(r.batch))}</button></div></div>`}).join(''):(hol?'':'<p class="hint">No attendance taken on this day.</p>')}
+ <div class="grid2"><button class="btn" id="dHol">${hol?'Remove holiday':'Mark as holiday'}</button>${ds<=ymd(T0())?'<button class="btn pri" id="dTake">Take attendance</button>':''}</div>`);
+ $('#sheet').onclick=e=>{const b=e.target.closest('[data-edit]');if(b)editRec(b.dataset.edit)};
+ $('#dHol').onclick=async()=>{if(hol)await delAtt(hol.id);else await saveAtt({id:crypto.randomUUID(),date:ds,holiday:true,batch:ALL,updated:Date.now()});render();showDay(ds);toast(hol?'Holiday removed':'Marked as holiday')};
+ if($('#dTake'))$('#dTake').onclick=()=>{startAtt();$('#aDate').value=ds;$('#aDate').dispatchEvent(new Event('change'))};
+}
+function editRec(id){const r=atts.find(x=>x.id===id);if(!r)return;toAtt();openRun(r.date,r.batch,r,true)}
+
 /* ---------- sheet ---------- */
 let sheetOpen=false;
-function openSheet(html){$('#sheet').innerHTML=html;$('#sheetWrap').classList.remove('hide');$('#sheet').scrollTop=0;
+function openSheet(html){$('#sheet').onclick=null;$('#sheet').innerHTML=html;$('#sheetWrap').classList.remove('hide');$('#sheet').scrollTop=0;
  if(!sheetOpen){history.pushState({sheet:1},'');sheetOpen=true}
  $('#sheet').querySelectorAll('.close,[data-close]').forEach(b=>b.onclick=()=>closeSheet())}
 function closeSheet(fromPop){if(!sheetOpen&&$('#sheetWrap').classList.contains('hide'))return;
@@ -350,13 +782,35 @@ function showDetail(id){const s=students.find(x=>x.id===id);if(!s)return;
  openSheet(`<h2><span></span><button class="close" aria-label="Close">×</button></h2>
  ${avatar(s,'av big')}<p class="dname">${esc(s.name)}</p><p class="dcls">${esc(s.cls||'No class set')}</p>
  ${s.phone?`<a class="bigcall" href="tel:${esc(telOf(s.phone))}">${ICON.phone}Call ${esc(s.phone)}</a>`:''}
- <div class="kv"><div><small>Phone</small><p>${esc(s.phone||'—')}</p></div>${s.note?`<div><small>Note</small><p>${esc(s.note)}</p></div>`:''}
+ <div class="kv"><div><small>Phone</small><p>${esc(s.phone||'—')}</p></div>
+ ${s.parentPhone?`<div><small>Parent's phone</small><p><a href="tel:${esc(telOf(s.parentPhone))}">${esc(s.parentPhone)}</a></p></div>`:''}
+ ${s.note?`<div><small>Note</small><p>${esc(s.note)}</p></div>`:''}
  <div><small>Added</small><p>${esc(new Date(s.created).toLocaleDateString())}</p></div></div>
+ ${feeBlock(s)}
+ <div id="stuCal">${stuCal(s,new Date(T0().getFullYear(),T0().getMonth(),1))}</div>
  <div class="acts"><button class="btn dan" id="dDel">Delete</button><button class="btn pri" id="dEdit">Edit</button></div>`);
  $('#dEdit').onclick=()=>showForm(s);
+ $('#sheet').onclick=e=>{const sm=e.target.closest('[data-sm]');if(sm){const [y,m]=sm.dataset.sm.split('|').map(Number);$('#stuCal').innerHTML=stuCal(s,new Date(y,m,1));return}
+  const b=e.target.closest('[data-pay],[data-unpay]');if(!b)return;
+  if(b.dataset.pay){const [i,p]=b.dataset.pay.split('|');markPaid(i,p);return}
+  const [i,pid]=b.dataset.unpay.split('|');const cur=students.find(z=>z.id===i),py=cur&&(cur.payments||[]).find(z=>z.id===pid);if(!py)return;
+  ask('Remove this payment?',`${monName(py.p)} fee of ${money(py.amt)} will be marked unpaid again.`,'Remove',async()=>{
+   await saveStudent({...cur,payments:cur.payments.filter(z=>z.id!==pid)});render();showDetail(i);toast('Payment removed')},true)};
  $('#dDel').onclick=()=>ask('Delete student?',`${s.name} will be removed from this phone. This can't be undone unless you have a backup.`,'Delete',async()=>{
   await delRow(s.id);students=students.filter(x=>x.id!==s.id);closeSheet();render();toast('Deleted')},true);
 }
+
+function feeBlock(s){
+ if(!hasFee(s))return `<div class="sec">Fees</div><p class="hint">No fee set. Tap Edit to add the admission date and monthly fee.</p>`;
+ const t=T0(),due=unpaid(s,t),nx=nextDue(s),a=parseD(s.admDate);
+ const pays=[...(s.payments||[])].sort((x,y)=>y.p.localeCompare(x.p));
+ return `<div class="sec">Fees</div><div class="kv">
+ <div><small>Monthly fee</small><p>${esc(money(s.fee))}, due on the ${esc(ord(a.getDate()))} of each month</p></div>
+ <div><small>Admission date</small><p>${esc(fmtD(a))}</p></div>
+ <div><small>${due.length?'Unpaid':'Next due'}</small><p>${due.length?`<b style="color:var(--bad)">${due.length} month${due.length>1?'s':''} · ${esc(money(due.reduce((c,x)=>c+x.amt,0)))}</b> (${due.map(x=>esc(monName(x.p))).join(', ')})`:nx?esc(fmtD(nx.due)):'—'}</p></div></div>
+ ${due.length?`<div class="fbtns" style="margin-top:10px"><a class="mini wa" href="${esc(waLink(due[0]))}" target="_blank" rel="noopener">${ICON.chat}WhatsApp reminder</a><button class="mini ok" data-pay="${esc(s.id)}|${esc(due[0].p)}">${ICON.tick}Mark ${esc(monName(due[0].p))} paid</button></div>`:''}
+ <div class="sec">Payment history</div>
+ <div class="kv">${pays.length?pays.map(x=>`<div class="pay"><div>${esc(monName(x.p))} fee · ${esc(money(x.amt))}<small>Paid on ${esc(fmtD(parseD(x.on)))}</small></div><button data-unpay="${esc(s.id)}|${esc(x.id)}" aria-label="Remove this payment">×</button></div>`).join(''):'<div><p class="hint" style="margin:0">No payments recorded yet.</p></div>'}</div>`}
 
 /* add / edit form */
 function shrink(blob){return new Promise((res,rej)=>{const url=URL.createObjectURL(blob),img=new Image();
@@ -365,8 +819,8 @@ function shrink(blob){return new Promise((res,rej)=>{const url=URL.createObjectU
   URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.82))};
  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('image'))};img.src=url})}
 let pasteHandler=null;
-function showForm(s){
- const isNew=!s;s=s||{name:'',phone:'',cls:'',note:'',photo:''};let photo=s.photo||'';
+function showForm(s,pre,after){
+ const isNew=!s;s=s||{name:'',phone:'',cls:'',note:'',photo:'',payments:[],...(pre||{})};let photo=s.photo||'';
  openSheet(`<h2>${isNew?'Add student':'Edit student'}<button class="close" aria-label="Close">×</button></h2>
  <div class="photo"><div class="pv" id="pv"></div><div class="pbtns">
   <button class="btn" id="pPick">Choose or take photo</button><button class="btn" id="pPaste">Paste photo</button>
@@ -376,6 +830,13 @@ function showForm(s){
  <label class="f" for="fPhone">Phone number *</label><input class="inp" id="fPhone" type="tel" inputmode="tel" autocomplete="off" value="${esc(s.phone)}">
  <label class="f" for="fCls">Class or batch</label><input class="inp" id="fCls" list="clsList" autocomplete="off" placeholder="e.g. 10-A, Evening batch" value="${esc(s.cls)}">
  <datalist id="clsList">${classes().map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+ <label class="f" for="fPar">Parent's phone (optional)</label><input class="inp" id="fPar" type="tel" inputmode="tel" autocomplete="off" value="${esc(s.parentPhone||'')}">
+ <p class="hint">If filled in, fee reminders go to this number.</p>
+ <div class="sec" style="margin-top:20px">Fees</div>
+ <label class="f" for="fAdm">Admission date</label><input class="inp" id="fAdm" type="date" value="${esc(s.admDate||'')}">
+ <label class="f" for="fFee">Monthly fee (₹)</label><input class="inp" id="fFee" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 1500" value="${esc(s.fee||'')}">
+ <label class="f" for="fFrom">Count unpaid fees from</label><input class="inp" id="fFrom" type="date" value="${esc(s.feeFrom||'')}">
+ <p class="hint">Months before this date are treated as already settled. Fees fall due every month on the admission day.</p>
  <label class="f" for="fNote">Note</label><textarea class="inp" id="fNote" placeholder="Parent's name, fee status, anything useful">${esc(s.note)}</textarea>
  <div class="err" id="fErr"></div>
  <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn pri" id="fSave">Save</button></div>`);
@@ -393,12 +854,17 @@ function showForm(s){
   const name=$('#fName').value.trim(),phone=$('#fPhone').value.trim(),c=$('#fCls').value.trim(),note=$('#fNote').value.trim();
   if(!name){$('#fErr').textContent='Please enter a name.';$('#fName').focus();return}
   if(telOf(phone).replace('+','').length<5){$('#fErr').textContent='Please enter a valid phone number.';$('#fPhone').focus();return}
-  const now=Date.now();const rec={name,phone,cls:c,note,photo,created:s.created||now,updated:now};const id=s.id||crypto.randomUUID();
+  const par=$('#fPar').value.trim(),adm=$('#fAdm').value,fee=Math.round(Number($('#fFee').value)||0);let from=$('#fFrom').value;
+  if(par&&telOf(par).replace('+','').length<5){$('#fErr').textContent="Please check the parent's phone number.";$('#fPar').focus();return}
+  if(fee>0&&!validD(adm)){$('#fErr').textContent='Please enter the admission date, so the app knows when fees are due.';$('#fAdm').focus();return}
+  if(validD(adm)&&!validD(from))from=defaultFrom(adm);
+  const now=Date.now();const id=s.id||crypto.randomUUID();
+  const st={id,name,phone,cls:c,note,photo,parentPhone:par,admDate:validD(adm)?adm:'',fee,feeFrom:validD(adm)?from:'',payments:s.payments||[],created:s.created||now,updated:now};
   $('#fSave').disabled=true;
-  try{await putRow({id,...await seal(dek,te.encode(JSON.stringify(rec)))});
-   const i=students.findIndex(x=>x.id===id);if(i>=0)students[i]={id,...rec};else students.push({id,...rec});
-   closeSheet();render();toast(isNew?'Saved':'Updated')}
+  try{await saveStudent(st);closeSheet();if(after)await after(st);render();if(!after)toast(isNew?'Saved':'Updated')}
   catch(e){$('#fErr').textContent='Could not save. The phone may be out of space.';$('#fSave').disabled=false}};
+ let fromTouched=!!s.feeFrom;$('#fFrom').oninput=()=>{fromTouched=true};
+ $('#fAdm').onchange=()=>{const v=$('#fAdm').value;if(validD(v)&&!fromTouched)$('#fFrom').value=defaultFrom(v)};
  if(isNew)setTimeout(()=>$('#fName')?.focus(),250);
 }
 
@@ -415,7 +881,10 @@ async function showSettings(){
   <button class="btn" id="sRc">Make a new recovery code</button>
   <label class="f" for="sAl" style="margin-top:4px">Lock automatically after leaving the app for</label>
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
- <p class="hint">Student Directory 1.0 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
+ <div class="sec">Fee reminders</div>
+ <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
+ <p class="hint">Student Directory 1.3 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
+ $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
  $('#sAl').onchange=e=>setMeta('autolock',+e.target.value);
@@ -443,7 +912,7 @@ async function exportBackup(){
 $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  let d;try{d=JSON.parse(await f.text())}catch{toast('That is not a backup file');return}
  if(d?.app!=='student-directory'||!d.keys?.byPin||!d.keys?.byRc||!Array.isArray(d.students)||d.students.some(r=>!r||typeof r.id!=='string'||!r.iv||!r.ct)){toast('That is not a valid backup file');return}
- ask('Restore this backup?',`This replaces the ${students.length} student(s) on this phone with the ${d.students.length} in the backup from ${new Date(d.made).toLocaleDateString()}. The app will lock; open it with the PIN you had when the backup was made, or your recovery code.`,'Restore',async()=>{
+ ask('Restore this backup?',`This replaces the ${students.length+enqs.length} record(s) on this phone (students and enquiries) with the ${d.students.length} in the backup from ${new Date(d.made).toLocaleDateString()}. The app will lock; open it with the PIN you had when the backup was made, or your recovery code.`,'Restore',async()=>{
   await tx(['meta','students'],'readwrite',t=>{const st=t.objectStore('students');st.clear();for(const r of d.students)st.put({id:r.id,iv:r.iv,ct:r.ct});t.objectStore('meta').put(d.keys,'keys');t.objectStore('meta').put({n:0,until:0},'fails');t.objectStore('meta').put(Date.now(),'lastBackup')});
   keys=d.keys;closeSheet();lock();lockScreen('Backup restored. Enter the PIN from that backup.')},true);
 };
@@ -453,13 +922,24 @@ $('#q').oninput=e=>{query=e.target.value;render()};
 $('#qx').onclick=()=>{query='';$('#q').value='';render();$('#q').focus()};
 $('#chips').onclick=e=>{const b=e.target.closest('button');if(b){cls=b.dataset.c;render()}};
 $('#list').onclick=e=>{const b=e.target.closest('.who');if(b)showDetail(b.dataset.id)};
-$('#btnAdd').onclick=()=>showForm();
+$('#btnAdd').onclick=()=>tab==='enq'?showEnqForm():showForm();
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!==tab)setTab(b.dataset.t)};
+$('#enqView').onclick=e=>{const n=e.target.closest('[data-note]');if(n){showNote(n.dataset.note);return}
+ const f=e.target.closest('[data-f]');if(f){eFilter=f.dataset.f;renderEnq();return}
+ const w=e.target.closest('[data-eid]');if(w)showEnq(w.dataset.eid)};
+$('#eq').oninput=e=>{eq=e.target.value;renderEnq()};
+$('#aTake').onclick=startAtt;
+$('#cPrev').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);renderAttTab()};
+$('#cNext').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);renderAttTab()};
+$('#attView').onclick=e=>{const d=e.target.closest('[data-day]');if(d){showDay(d.dataset.day);return}const ed=e.target.closest('[data-edit]');if(ed)editRec(ed.dataset.edit)};
+$('#feesView').onclick=e=>{const pay=e.target.closest('[data-pay]');if(pay){const [i,p]=pay.dataset.pay.split('|');markPaid(i,p);return}
+ const w=e.target.closest('.who');if(w)showDetail(w.dataset.id)};
 $('#btnSettings').onclick=showSettings;
 $('#btnLock').onclick=lock;
 document.addEventListener('visibilitychange',async()=>{
  if(document.hidden){hiddenAt=Date.now();return}
  if(!dek)return;const al=(await getMeta('autolock'))??AUTOLOCK_DEFAULT;
- if(Date.now()-hiddenAt>=al*1000)lock();
+ if(Date.now()-hiddenAt>=al*1000)lock();else render();
 });
 
 /* ---------- start ---------- */
