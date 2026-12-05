@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f4c5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Students">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Students</title>
+<style>
+/* Student Directory, v1.0
+   Data: IndexedDB, every record AES-GCM encrypted with a random data key.
+   The data key is stored twice: once locked by the PIN, once by the recovery code.
+   Future: a "lectures" section can be added as another store + tab (see VIEWS in the script). */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f6f4ef,#0e1416);--card:light-dark(#fff,#172024);--ink:light-dark(#14201f,#e9efee);
+ --mute:light-dark(#5d6b6a,#9aaaa8);--line:light-dark(#e2ded5,#26343a);
+ --brand:#0f4c5c;--brand2:light-dark(#0f4c5c,#6fb3c2);--accent:#e36414;--ok:#2a9d6f;--bad:#c0392b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#lock{position:fixed;inset:0;background:var(--brand);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom));z-index:50;overflow:auto}
+#lock h1{font-size:24px;margin:0 0 6px;font-weight:650;text-align:center}
+#lock .sub{opacity:.8;text-align:center;margin:0 0 26px;max-width:320px}
+.dots{display:flex;gap:18px;margin-bottom:14px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid #fff;display:block;transition:background .15s}
+.dots i.on{background:#fff}
+.msg{min-height:22px;color:#ffd2b8;font-size:14px;text-align:center;margin-bottom:12px}
+.shake{animation:sh .35s}
+@keyframes sh{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:16px 26px}
+.pad button{width:72px;height:72px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:28px;font-weight:500}
+.pad button:active{background:rgba(255,255,255,.28)}
+.pad .ghost{background:none;font-size:15px}
+.link{background:none;border:0;color:#fff;text-decoration:underline;margin-top:26px;font-size:15px;min-height:44px;opacity:.9}
+.code{font:600 22px/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;background:#fff;color:var(--brand);padding:16px 18px;border-radius:12px;text-align:center;word-break:break-all;margin:0 0 16px;user-select:all}
+.lockcard{max-width:360px;width:100%;display:flex;flex-direction:column;align-items:center}
+.lockcard input[type=text]{width:100%;padding:14px;border-radius:10px;border:0;font:600 18px ui-monospace,Menlo,monospace;text-transform:uppercase;text-align:center;color:#111;background:#fff}
+.wbtn{width:100%;min-height:50px;border-radius:12px;border:0;background:#fff;color:var(--brand);font-weight:650;margin-top:12px}
+.wbtn:disabled{opacity:.45}
+.wbtn.alt{background:rgba(255,255,255,.14);color:#fff}
+.check{display:flex;gap:10px;align-items:flex-start;margin:8px 0;font-size:15px;text-align:left}
+.check input{width:22px;height:22px;flex:none;margin-top:1px}
+</style>
+<div id="lock"></div>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px}
+.bar{display:flex;align-items:center;gap:8px;max-width:760px;margin:0 auto}
+.bar h1{font-size:22px;margin:0;flex:1;font-weight:650}
+.bar h1 small{font-weight:400;opacity:.75;font-size:15px;margin-left:6px}
+.ib{width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center}
+.ib svg{width:22px;height:22px}
+.search{max-width:760px;margin:10px auto 0;position:relative}
+.search input{width:100%;height:46px;border-radius:12px;border:0;padding:0 44px 0 42px;font-size:16px;background:#fff;color:#111}
+.search svg{position:absolute;left:12px;top:12px;width:22px;height:22px;color:#667}
+.search .x{position:absolute;right:4px;top:4px;width:38px;height:38px;border:0;background:none;color:#667;font-size:22px}
+.chips{display:flex;gap:8px;overflow-x:auto;max-width:760px;margin:10px auto 0;padding-bottom:2px;scrollbar-width:none}
+.chips button{flex:none;min-height:36px;padding:0 14px;border-radius:18px;border:1px solid rgba(255,255,255,.35);background:none;color:#fff;font-size:14px}
+.chips button.on{background:#fff;color:var(--brand);border-color:#fff;font-weight:600}
+</style>
+<div id="app" class="hide">
+<header>
+ <div class="bar">
+  <h1>Students<small id="count"></small></h1>
+  <button class="ib" id="btnSettings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="ib" id="btnLock" aria-label="Lock now"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+ </div>
+ <div class="search">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+  <input id="q" type="search" placeholder="Search name, number, class, note" autocomplete="off" enterkeyhint="search">
+  <button class="x hide" id="qx" aria-label="Clear search">×</button>
+ </div>
+ <div class="chips" id="chips"></div>
+</header>
+
+<style>
+main{max-width:760px;margin:0 auto;padding:12px 12px calc(110px + env(safe-area-inset-bottom))}
+.nudge{background:light-dark(#fff1e6,#2b1d14);border:1px solid light-dark(#f6c9a6,#5a3a22);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;display:flex;gap:10px;align-items:center}
+.nudge span{flex:1}
+.nudge button{border:0;background:var(--accent);color:#fff;border-radius:8px;min-height:38px;padding:0 12px;font-weight:600}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 12px;margin-bottom:8px}
+.row .who{flex:1;display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;text-align:left;min-height:56px}
+.av{width:52px;height:52px;border-radius:50%;flex:none;object-fit:cover;display:grid;place-items:center;font-weight:700;color:#fff;font-size:18px}
+.who b{display:block;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who span{display:block;color:var(--mute);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.call{width:50px;height:50px;border-radius:50%;background:var(--ok);color:#fff;display:grid;place-items:center;flex:none;text-decoration:none}
+.call svg{width:24px;height:24px}
+.empty{text-align:center;color:var(--mute);padding:56px 20px}
+.empty svg{width:84px;height:84px;color:var(--brand2);opacity:.6}
+.empty b{display:block;color:var(--ink);font-size:18px;margin:12px 0 4px}
+.fab{position:fixed;right:max(18px,calc(50% - 362px));bottom:calc(20px + env(safe-area-inset-bottom));height:58px;padding:0 22px 0 18px;border-radius:29px;border:0;background:var(--accent);color:#fff;font-weight:650;font-size:17px;display:flex;align-items:center;gap:8px;box-shadow:0 6px 18px rgba(0,0,0,.22);z-index:6}
+.fab svg{width:24px;height:24px}
+</style>
+<main>
+ <div id="nudge"></div>
+ <div id="list"></div>
+</main>
+<button class="fab" id="btnAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>Add student</button>
+</div>
+
+<style>
+#sheetWrap{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+#sheet{background:var(--bg);width:100%;max-width:620px;max-height:94vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+#sheet h2{font-size:21px;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.close{width:40px;height:40px;border-radius:50%;border:0;background:var(--line);font-size:22px;line-height:1}
+label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px;font-weight:500}
+.inp{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font-size:16px}
+.inp:focus,.pad button:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+textarea.inp{min-height:84px;resize:vertical}
+.photo{display:flex;gap:14px;align-items:center}
+.photo .pv{width:96px;height:96px;border-radius:50%;background:var(--line);display:grid;place-items:center;overflow:hidden;flex:none;color:var(--mute)}
+.photo .pv img{width:100%;height:100%;object-fit:cover}
+.photo .pv svg{width:40px;height:40px}
+.pbtns{display:flex;flex-direction:column;gap:8px;flex:1}
+.btn{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:600;font-size:15px}
+.btn.pri{background:var(--brand);color:#fff;border-color:var(--brand)}
+.btn.dan{color:var(--bad)}
+.btn.dan.fill{background:var(--bad);color:#fff;border-color:var(--bad)}
+.acts{display:flex;gap:10px;margin-top:20px}
+.acts .btn{flex:1}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin-top:8px}
+.big{display:block;width:160px;height:160px;border-radius:50%;margin:4px auto 12px;object-fit:cover;font-size:52px}
+.dname{text-align:center;font-size:22px;font-weight:650;margin:0}
+.dcls{text-align:center;color:var(--mute);margin:2px 0 16px}
+.bigcall{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;border-radius:14px;background:var(--ok);color:#fff;font-weight:650;font-size:18px;text-decoration:none}
+.bigcall svg{width:24px;height:24px}
+.kv{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px 14px;margin-top:14px}
+.kv div{padding:10px 0;border-bottom:1px solid var(--line)}
+.kv div:last-child{border:0}
+.kv small{display:block;color:var(--mute);font-size:13px}
+.kv p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.set{display:flex;flex-direction:column;gap:8px}
+.set .btn{text-align:left;display:flex;justify-content:space-between;align-items:center;min-height:54px}
+.set .btn small{color:var(--mute);font-weight:400}
+.sec{font-size:13px;color:var(--mute);margin:16px 0 4px;font-weight:600}
+select.inp{appearance:auto}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14201f;color:#fff;padding:12px 18px;border-radius:24px;font-size:15px;z-index:60;max-width:90vw;text-align:center}
+</style>
+<div id="sheetWrap" class="hide"><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="hide" role="status"></div>
+<input type="file" id="importFile" accept="application/json,.json" class="hide">
+
+<script>
+{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const te=new TextEncoder(),td=new TextDecoder();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+let toastT;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.add('hide'),2600)}
+const ICON={
+ phone:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>',
+ user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>',
+ people:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c3.2-.4 5.5 1.8 5.5 5"/></svg>'
+};
+
+/* ---------- storage (IndexedDB) ---------- */
+let db;
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('student-directory',1);
+ r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('meta');d.createObjectStore('students',{keyPath:'id'})};
+ r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error)})}
+function tx(stores,mode,fn){return new Promise((res,rej)=>{const t=db.transaction(stores,mode);let out;const r=fn(t);
+ if(r)r.onsuccess=()=>{out=r.result};t.oncomplete=()=>res(out);t.onerror=t.onabort=()=>rej(t.error)})}
+const getMeta=k=>tx('meta','readonly',t=>t.objectStore('meta').get(k));
+const setMeta=(k,v)=>tx('meta','readwrite',t=>t.objectStore('meta').put(v,k));
+const allRows=()=>tx('students','readonly',t=>t.objectStore('students').getAll());
+const putRow=r=>tx('students','readwrite',t=>t.objectStore('students').put(r));
+const delRow=id=>tx('students','readwrite',t=>t.objectStore('students').delete(id));
+
+/* ---------- crypto ---------- */
+const PIN_ITER=310000,RC_ITER=150000;
+const RC_ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+async function kdf(secret,salt,iter){
+ const base=await crypto.subtle.importKey('raw',te.encode(secret),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(key,bytes){const iv=rnd(12);const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes);return{iv:b64(iv),ct:b64(ct)}}
+async function unseal(key,box){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(box.iv)},key,unb64(box.ct)))}
+const importDek=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+function newRecoveryCode(){const b=rnd(20);let s='';for(const x of b)s+=RC_ALPHA[x&31];return s.match(/.{4}/g).join('-')}
+const normRC=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'');
+async function wrapPin(dekRaw,pin){const salt=rnd(16);const k=await kdf(pin,salt,PIN_ITER);return{pinSalt:b64(salt),pinIter:PIN_ITER,byPin:await seal(k,dekRaw)}}
+async function wrapRC(dekRaw,code){const salt=rnd(16);const k=await kdf(normRC(code),salt,RC_ITER);return{rcSalt:b64(salt),rcIter:RC_ITER,byRc:await seal(k,dekRaw)}}
+async function dekFromPin(keys,pin){const k=await kdf(pin,unb64(keys.pinSalt),keys.pinIter);return unseal(k,keys.byPin)}
+async function dekFromRC(keys,code){const k=await kdf(normRC(code),unb64(keys.rcSalt),keys.rcIter);return unseal(k,keys.byRc)}
+
+/* ---------- state ---------- */
+let keys=null,dekRaw=null,dek=null,students=[],query='',cls='',hiddenAt=0;
+const AUTOLOCK_DEFAULT=60;
+/* VIEWS: today only "students". A future "lectures" view gets its own store and tab here. */
+
+/* ---------- lock screen + PIN pad ---------- */
+const lockEl=$('#lock');
+function showLock(html){lockEl.innerHTML=html;lockEl.classList.remove('hide');$('#app').classList.add('hide');closeSheet(true)}
+function hideLock(){lockEl.classList.add('hide');lockEl.innerHTML='';$('#app').classList.remove('hide')}
+
+function pinScreen({title,sub,onPin,links=[],target=lockEl}){
+ target.innerHTML=`<div class="lockcard"><h1>${esc(title)}</h1><p class="sub">${esc(sub||'')}</p>
+ <div class="dots">${'<i></i>'.repeat(4)}</div><div class="msg" id="pmsg"></div>
+ <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}
+ <button class="ghost" data-k="x" aria-label="Clear">Clear</button><button data-k="0">0</button><button class="ghost" data-k="b" aria-label="Delete">⌫</button></div>
+ ${links.map((l,i)=>`<button class="link" data-l="${i}">${esc(l.text)}</button>`).join('')}</div>`;
+ let pin='',busy=false;const dots=[...target.querySelectorAll('.dots i')],msg=target.querySelector('#pmsg');
+ const draw=()=>dots.forEach((d,i)=>d.classList.toggle('on',i<pin.length));
+ const fail=m=>{msg.textContent=m;const d=target.querySelector('.dots');d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake');pin='';draw();if(navigator.vibrate)navigator.vibrate(120)};
+ const press=async k=>{if(busy)return;
+  if(k==='b')pin=pin.slice(0,-1);else if(k==='x')pin='';else if(pin.length<4)pin+=k;
+  draw();if(pin.length===4){busy=true;msg.textContent='Checking…';
+   try{const r=await onPin(pin);if(typeof r==='string'){fail(r)}else msg.textContent=''}
+   catch(e){fail('Something went wrong. Try again.')}busy=false}};
+ target.querySelector('.pad').onclick=e=>{const b=e.target.closest('button');if(b)press(b.dataset.k)};
+ target.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>links[b.dataset.l].fn());
+ padPress=press;
+}
+
+let padPress=null;
+document.addEventListener('keydown',e=>{if(!padPress||!document.querySelector('.pad'))return;
+ if(/^\d$/.test(e.key))padPress(e.key);else if(e.key==='Backspace')padPress('b')});
+/* first-time setup */
+function setupFlow(){
+ showLock('');
+ pinScreen({title:'Create your PIN',sub:'Choose 4 digits. You will need this PIN every time you open the app.',onPin:p1=>{
+  pinScreen({title:'Enter the PIN again',sub:'To make sure it is right.',onPin:async p2=>{
+   if(p1!==p2){setTimeout(()=>setupFlow(),900);return 'PINs did not match. Start again.'}
+   const raw=rnd(32),code=newRecoveryCode();
+   const k={v:1,...await wrapPin(raw,p1),...await wrapRC(raw,code)};
+   showRecovery(code,'Save your recovery code','If you forget your PIN, this code is the only way back into your data. Write it on paper and keep it somewhere safe. It will not be shown again.',async()=>{
+    await setMeta('keys',k);keys=k;await openWith(raw)});
+  },links:[{text:'Start over',fn:setupFlow}]});
+ }});
+}
+function showRecovery(code,title,sub,onOk){
+ lockEl.innerHTML=`<div class="lockcard"><h1>${esc(title)}</h1><p class="sub">${esc(sub)}</p>
+ <div class="code" id="rc">${esc(code)}</div>
+ <button class="wbtn alt" id="rcCopy">Copy code</button>
+ <label class="check"><input type="checkbox" id="rcOk"> I have written down or saved this code.</label>
+ <button class="wbtn" id="rcGo" disabled>Continue</button></div>`;
+ lockEl.classList.remove('hide');$('#app').classList.add('hide');
+ $('#rcCopy').onclick=async()=>{try{await navigator.clipboard.writeText(code);toast('Code copied')}catch{toast('Copy did not work. Write it down instead.')}};
+ $('#rcOk').onchange=e=>{$('#rcGo').disabled=!e.target.checked};
+ $('#rcGo').onclick=async()=>{$('#rcGo').disabled=true;try{await onOk()}catch(e){toast('Could not save. Try again.');$('#rcGo').disabled=false}};
+}
+
+/* unlock */
+async function failState(){return (await getMeta('fails'))||{n:0,until:0}}
+function lockScreen(note){
+ showLock('');
+ pinScreen({title:'Students',sub:note||'Enter your PIN',onPin:async pin=>{
+  const f=await failState();
+  if(Date.now()<f.until)return `Too many tries. Wait ${Math.ceil((f.until-Date.now())/1000)} seconds.`;
+  try{const raw=await dekFromPin(keys,pin);await setMeta('fails',{n:0,until:0});await openWith(raw)}
+  catch{f.n++;if(f.n>=5)f.until=Date.now()+Math.min(900,30*2**(f.n-5))*1000;await setMeta('fails',f);
+   return f.n>=5?`Wrong PIN. Locked for ${Math.round((f.until-Date.now())/1000)} seconds.`:`Wrong PIN. ${5-f.n} ${5-f.n===1?'try':'tries'} left before a wait.`}
+ },links:[{text:'Forgot PIN? Use recovery code',fn:recoverFlow}]});
+}
+function recoverFlow(){
+ lockEl.innerHTML=`<div class="lockcard"><h1>Use recovery code</h1><p class="sub">Type the code you saved when you set up the app. Dashes and spaces are optional.</p>
+ <input type="text" id="rcIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX">
+ <div class="msg" id="rcMsg" style="margin-top:10px"></div>
+ <button class="wbtn" id="rcTry">Continue</button><button class="link" id="rcBack">Back to PIN</button></div>`;
+ $('#rcBack').onclick=()=>lockScreen();
+ $('#rcTry').onclick=async()=>{const m=$('#rcMsg');const f=await failState();
+  if(Date.now()<f.until){m.textContent=`Too many tries. Wait ${Math.ceil((f.until-Date.now())/1000)} seconds.`;return}
+  m.textContent='Checking…';
+  try{const raw=await dekFromRC(keys,$('#rcIn').value);await setMeta('fails',{n:0,until:0});
+   newPinFlow(raw,async()=>{await openWith(raw);toast('New PIN set')})}
+  catch{f.n++;if(f.n>=5)f.until=Date.now()+Math.min(900,30*2**(f.n-5))*1000;await setMeta('fails',f);m.textContent='That code is not right. Check it and try again.'}};
+}
+function newPinFlow(raw,done,target=lockEl){
+ pinScreen({target,title:'Choose a new PIN',sub:'4 digits.',onPin:p1=>{
+  pinScreen({target,title:'Enter the new PIN again',onPin:async p2=>{
+   if(p1!==p2){setTimeout(()=>newPinFlow(raw,done,target),900);return 'PINs did not match.'}
+   const k={...keys,...await wrapPin(raw,p1)};await setMeta('keys',k);keys=k;await done()}})}});
+}
+
+async function openWith(raw){
+ dekRaw=raw;dek=await importDek(raw);
+ const rows=await allRows(),out=[];let bad=0;
+ for(const r of rows){try{out.push({id:r.id,...JSON.parse(td.decode(await unseal(dek,r)))})}catch{bad++}}
+ students=out;hideLock();render();if(bad)toast(bad+' record(s) could not be read');
+}
+function lock(){dekRaw=null;dek=null;students=[];$('#list').innerHTML='';lockScreen()}
+
+/* ---------- list ---------- */
+const COLORS=['#0f4c5c','#e36414','#5f0f40','#2a9d6f','#9a031e','#3a5a40','#6a4c93','#1d6fa3'];
+const colorFor=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
+const initials=n=>n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+const telOf=p=>String(p||'').replace(/[^\d+]/g,'');
+function avatar(s,cl='av'){return s.photo?`<img class="${cl}" src="${esc(s.photo)}" alt="">`:`<div class="${cl}" style="background:${colorFor(s.name||'')}">${esc(initials(s.name||''))}</div>`}
+const classes=()=>[...new Set(students.map(s=>(s.cls||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+
+function render(){
+ const cs=classes();if(cls&&!cs.includes(cls))cls='';
+ $('#chips').innerHTML=cs.length?['',...cs].map(c=>`<button data-c="${esc(c)}" class="${c===cls?'on':''}">${c?esc(c):'All'}</button>`).join(''):'';
+ $('#count').textContent=students.length?String(students.length):'';
+ const q=query.trim().toLowerCase(),qd=q.replace(/\D/g,'');
+ const list=students.filter(s=>(!cls||(s.cls||'').trim()===cls)&&(!q||
+  [s.name,s.cls,s.note].some(v=>(v||'').toLowerCase().includes(q))||(qd.length>=3&&telOf(s.phone).includes(qd))))
+  .sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+ $('#qx').classList.toggle('hide',!query);
+ if(!students.length){$('#list').innerHTML=`<div class="empty">${ICON.people}<b>No students yet</b>Tap “Add student” to save the first one.</div>`}
+ else if(!list.length){$('#list').innerHTML=`<div class="empty"><b>No match</b>Nothing found for “${esc(query||cls)}”.</div>`}
+ else $('#list').innerHTML=list.map(s=>`<div class="row"><button class="who" data-id="${esc(s.id)}">${avatar(s)}<div style="min-width:0"><b>${esc(s.name)}</b><span>${esc([s.cls,s.phone].filter(Boolean).join(' · '))}</span></div></button>
+  ${s.phone?`<a class="call" href="tel:${esc(telOf(s.phone))}" aria-label="Call ${esc(s.name)}">${ICON.phone}</a>`:''}</div>`).join('');
+ renderNudge();
+}
+async function renderNudge(){
+ const last=await getMeta('lastBackup');const el=$('#nudge');
+ if(students.length&&(!last||Date.now()-last>30*864e5))
+  el.innerHTML=`<div class="nudge"><span>${last?'Your last backup is over 30 days old.':'You have no backup yet.'} If this phone is lost or reset, the list is gone.</span><button id="nBk">Back up</button></div>`,$('#nBk').onclick=exportBackup;
+ else el.innerHTML='';
+}
+
+/* ---------- sheet ---------- */
+let sheetOpen=false;
+function openSheet(html){$('#sheet').innerHTML=html;$('#sheetWrap').classList.remove('hide');$('#sheet').scrollTop=0;
+ if(!sheetOpen){history.pushState({sheet:1},'');sheetOpen=true}
+ $('#sheet').querySelectorAll('.close,[data-close]').forEach(b=>b.onclick=()=>closeSheet())}
+function closeSheet(fromPop){if(!sheetOpen&&$('#sheetWrap').classList.contains('hide'))return;
+ $('#sheetWrap').classList.add('hide');$('#sheet').innerHTML='';$('#sheet').style.background='';$('#sheet').style.color='';
+ if(sheetOpen){sheetOpen=false;if(fromPop!==true)history.back()}}
+window.addEventListener('popstate',()=>{if(sheetOpen){sheetOpen=false;closeSheet(true)}});
+$('#sheetWrap').onclick=e=>{if(e.target.id==='sheetWrap')closeSheet()};
+function ask(title,text,okText,onOk,danger){
+ openSheet(`<h2>${esc(title)}<button class="close" aria-label="Close">×</button></h2><p>${esc(text)}</p>
+ <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn ${danger?'dan fill':'pri'}" id="askOk">${esc(okText)}</button></div>`);
+ $('#askOk').onclick=async()=>{$('#askOk').disabled=true;await onOk()};
+}
+
+/* detail */
+function showDetail(id){const s=students.find(x=>x.id===id);if(!s)return;
+ openSheet(`<h2><span></span><button class="close" aria-label="Close">×</button></h2>
+ ${avatar(s,'av big')}<p class="dname">${esc(s.name)}</p><p class="dcls">${esc(s.cls||'No class set')}</p>
+ ${s.phone?`<a class="bigcall" href="tel:${esc(telOf(s.phone))}">${ICON.phone}Call ${esc(s.phone)}</a>`:''}
+ <div class="kv"><div><small>Phone</small><p>${esc(s.phone||'—')}</p></div>${s.note?`<div><small>Note</small><p>${esc(s.note)}</p></div>`:''}
+ <div><small>Added</small><p>${esc(new Date(s.created).toLocaleDateString())}</p></div></div>
+ <div class="acts"><button class="btn dan" id="dDel">Delete</button><button class="btn pri" id="dEdit">Edit</button></div>`);
+ $('#dEdit').onclick=()=>showForm(s);
+ $('#dDel').onclick=()=>ask('Delete student?',`${s.name} will be removed from this phone. This can't be undone unless you have a backup.`,'Delete',async()=>{
+  await delRow(s.id);students=students.filter(x=>x.id!==s.id);closeSheet();render();toast('Deleted')},true);
+}
+
+/* add / edit form */
+function shrink(blob){return new Promise((res,rej)=>{const url=URL.createObjectURL(blob),img=new Image();
+ img.onload=()=>{const m=480,sc=Math.min(1,m/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');
+  c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.82))};
+ img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('image'))};img.src=url})}
+let pasteHandler=null;
+function showForm(s){
+ const isNew=!s;s=s||{name:'',phone:'',cls:'',note:'',photo:''};let photo=s.photo||'';
+ openSheet(`<h2>${isNew?'Add student':'Edit student'}<button class="close" aria-label="Close">×</button></h2>
+ <div class="photo"><div class="pv" id="pv"></div><div class="pbtns">
+  <button class="btn" id="pPick">Choose or take photo</button><button class="btn" id="pPaste">Paste photo</button>
+  <button class="btn dan ${photo?'':'hide'}" id="pDel">Remove photo</button></div></div>
+ <input type="file" id="pFile" accept="image/*" class="hide">
+ <label class="f" for="fName">Name *</label><input class="inp" id="fName" autocomplete="off" value="${esc(s.name)}">
+ <label class="f" for="fPhone">Phone number *</label><input class="inp" id="fPhone" type="tel" inputmode="tel" autocomplete="off" value="${esc(s.phone)}">
+ <label class="f" for="fCls">Class or batch</label><input class="inp" id="fCls" list="clsList" autocomplete="off" placeholder="e.g. 10-A, Evening batch" value="${esc(s.cls)}">
+ <datalist id="clsList">${classes().map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+ <label class="f" for="fNote">Note</label><textarea class="inp" id="fNote" placeholder="Parent's name, fee status, anything useful">${esc(s.note)}</textarea>
+ <div class="err" id="fErr"></div>
+ <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn pri" id="fSave">Save</button></div>`);
+ const drawPv=()=>{$('#pv').innerHTML=photo?`<img src="${esc(photo)}" alt="">`:ICON.user;$('#pDel').classList.toggle('hide',!photo)};drawPv();
+ const take=async blob=>{try{photo=await shrink(blob);drawPv()}catch{toast('That file is not a photo')}};
+ $('#pPick').onclick=()=>$('#pFile').click();
+ $('#pFile').onchange=e=>{const f=e.target.files[0];if(f)take(f);e.target.value=''};
+ $('#pDel').onclick=()=>{photo='';drawPv()};
+ $('#pPaste').onclick=async()=>{try{const items=await navigator.clipboard.read();for(const it of items){const t=it.types.find(x=>x.startsWith('image/'));if(t){await take(await it.getType(t));return}}toast('No photo copied. Copy a photo first.')}
+  catch{toast('Paste was blocked. Use "Choose or take photo" instead.')}};
+ if(pasteHandler)document.removeEventListener('paste',pasteHandler);
+ pasteHandler=e=>{if($('#sheetWrap').classList.contains('hide'))return;const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();take(it.getAsFile())}};
+ document.addEventListener('paste',pasteHandler);
+ $('#fSave').onclick=async()=>{
+  const name=$('#fName').value.trim(),phone=$('#fPhone').value.trim(),c=$('#fCls').value.trim(),note=$('#fNote').value.trim();
+  if(!name){$('#fErr').textContent='Please enter a name.';$('#fName').focus();return}
+  if(telOf(phone).replace('+','').length<5){$('#fErr').textContent='Please enter a valid phone number.';$('#fPhone').focus();return}
+  const now=Date.now();const rec={name,phone,cls:c,note,photo,created:s.created||now,updated:now};const id=s.id||crypto.randomUUID();
+  $('#fSave').disabled=true;
+  try{await putRow({id,...await seal(dek,te.encode(JSON.stringify(rec)))});
+   const i=students.findIndex(x=>x.id===id);if(i>=0)students[i]={id,...rec};else students.push({id,...rec});
+   closeSheet();render();toast(isNew?'Saved':'Updated')}
+  catch(e){$('#fErr').textContent='Could not save. The phone may be out of space.';$('#fSave').disabled=false}};
+ if(isNew)setTimeout(()=>$('#fName')?.focus(),250);
+}
+
+/* ---------- settings ---------- */
+async function showSettings(){
+ const last=await getMeta('lastBackup'),al=(await getMeta('autolock'))??AUTOLOCK_DEFAULT;
+ openSheet(`<h2>Settings<button class="close" aria-label="Close">×</button></h2>
+ <div class="sec">Backup</div><div class="set">
+  <button class="btn" id="sExp">Export backup file <small>${last?'Last: '+esc(new Date(last).toLocaleDateString()):'Never'}</small></button>
+  <button class="btn" id="sImp">Restore from backup file</button></div>
+ <p class="hint">The backup is encrypted. Save it to Google Drive, email it to yourself, or copy it to a computer. To open it you need the PIN you had when you made it, or your recovery code.</p>
+ <div class="sec">Security</div><div class="set">
+  <button class="btn" id="sPin">Change PIN</button>
+  <button class="btn" id="sRc">Make a new recovery code</button>
+  <label class="f" for="sAl" style="margin-top:4px">Lock automatically after leaving the app for</label>
+  <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
+ <p class="hint">Student Directory 1.0 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
+ $('#sExp').onclick=exportBackup;
+ $('#sImp').onclick=()=>$('#importFile').click();
+ $('#sAl').onchange=e=>setMeta('autolock',+e.target.value);
+ $('#sPin').onclick=()=>verifyThen('Enter current PIN',raw=>{newPinFlow(raw,async()=>{closeSheet();toast('PIN changed')},$('#sheet'))});
+ $('#sRc').onclick=()=>verifyThen('Enter current PIN',async raw=>{
+  const code=newRecoveryCode();closeSheet();
+  showRecovery(code,'Your new recovery code','Your old code will stop working. Write this one down and keep it safe.',async()=>{
+   const k={...keys,...await wrapRC(raw,code)};await setMeta('keys',k);keys=k;hideLock();render();toast('New recovery code saved')})});
+}
+function verifyThen(title,fn){
+ const sh=$('#sheet');
+ pinScreen({target:sh,title,sub:'',onPin:async pin=>{try{const raw=await dekFromPin(keys,pin);await fn(raw)}catch{return 'Wrong PIN.'}},links:[{text:'Cancel',fn:()=>closeSheet()}]});
+ sh.style.background='var(--brand)';sh.style.color='#fff';sh.querySelector('.lockcard').style.margin='10px auto';
+}
+async function exportBackup(){
+ const rows=await allRows();
+ const data={app:'student-directory',v:1,made:new Date().toISOString(),count:rows.length,keys,students:rows};
+ const blob=new Blob([JSON.stringify(data)],{type:'application/json'});const name=`students-backup-${today()}.json`;
+ const file=new File([blob],name,{type:'application/json'});
+ try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});await setMeta('lastBackup',Date.now());toast('Backup ready');render();return}}
+ catch(e){if(e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);await setMeta('lastBackup',Date.now());toast('Backup saved to Downloads');render();
+}
+$('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ let d;try{d=JSON.parse(await f.text())}catch{toast('That is not a backup file');return}
+ if(d?.app!=='student-directory'||!d.keys?.byPin||!d.keys?.byRc||!Array.isArray(d.students)||d.students.some(r=>!r||typeof r.id!=='string'||!r.iv||!r.ct)){toast('That is not a valid backup file');return}
+ ask('Restore this backup?',`This replaces the ${students.length} student(s) on this phone with the ${d.students.length} in the backup from ${new Date(d.made).toLocaleDateString()}. The app will lock; open it with the PIN you had when the backup was made, or your recovery code.`,'Restore',async()=>{
+  await tx(['meta','students'],'readwrite',t=>{const st=t.objectStore('students');st.clear();for(const r of d.students)st.put({id:r.id,iv:r.iv,ct:r.ct});t.objectStore('meta').put(d.keys,'keys');t.objectStore('meta').put({n:0,until:0},'fails');t.objectStore('meta').put(Date.now(),'lastBackup')});
+  keys=d.keys;closeSheet();lock();lockScreen('Backup restored. Enter the PIN from that backup.')},true);
+};
+
+/* ---------- events ---------- */
+$('#q').oninput=e=>{query=e.target.value;render()};
+$('#qx').onclick=()=>{query='';$('#q').value='';render();$('#q').focus()};
+$('#chips').onclick=e=>{const b=e.target.closest('button');if(b){cls=b.dataset.c;render()}};
+$('#list').onclick=e=>{const b=e.target.closest('.who');if(b)showDetail(b.dataset.id)};
+$('#btnAdd').onclick=()=>showForm();
+$('#btnSettings').onclick=showSettings;
+$('#btnLock').onclick=lock;
+document.addEventListener('visibilitychange',async()=>{
+ if(document.hidden){hiddenAt=Date.now();return}
+ if(!dek)return;const al=(await getMeta('autolock'))??AUTOLOCK_DEFAULT;
+ if(Date.now()-hiddenAt>=al*1000)lock();
+});
+
+/* ---------- start ---------- */
+(async()=>{
+ if(!window.crypto?.subtle||!window.indexedDB){lockEl.innerHTML='<div class="lockcard"><h1>Cannot start</h1><p class="sub">This browser does not support secure storage. Open the app from its https link in Chrome or Safari.</p></div>';return}
+ try{await openDB();keys=await getMeta('keys');if(keys)lockScreen();else setupFlow()}
+ catch(e){lockEl.innerHTML='<div class="lockcard"><h1>Cannot open storage</h1><p class="sub">Private or incognito mode may block it. Open the app normally.</p></div>'}
+ if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>
