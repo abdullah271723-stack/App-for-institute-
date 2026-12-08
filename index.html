@@ -182,9 +182,10 @@ button.call{border:0}
 .acard h3{font-size:26px;margin:18px 0 2px;text-align:center}.acard p{margin:0;color:var(--mute)}
 .stamp{position:absolute;top:26px;font:800 26px/1 system-ui,sans-serif;padding:6px 12px;border:4px solid;border-radius:10px;opacity:0;pointer-events:none}
 .stamp.sp{left:22px;color:var(--ok);transform:rotate(-14deg)}.stamp.sa{right:22px;color:var(--bad);transform:rotate(14deg)}
-.abtns{display:flex;justify-content:center;gap:40px;padding:10px 0 22px}
+.abtns{display:flex;justify-content:center;align-items:center;gap:26px;padding:10px 0 22px}
 .abtns button{width:84px;height:84px;border-radius:50%;border:0;color:#fff;font-size:38px;box-shadow:0 6px 16px rgba(0,0,0,.18)}
 .abtns .no{background:var(--bad)}.abtns .yes{background:var(--ok)}
+.abtns .skip{width:64px;height:64px;font-size:14px;font-weight:700;background:var(--mute)}
 .ahint{text-align:center;font-size:13px;color:var(--mute);margin:0 0 4px}
 .rev{flex:1;overflow:auto;padding:16px 14px calc(100px + env(safe-area-inset-bottom))}
 .rrow{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px}
@@ -753,17 +754,18 @@ function showCard(){const r=run,n=r.list.length;
  if(r.idx>=n){showReview();return}
  const st=r.list[r.idx],nx=r.list[r.idx+1];
  $('#aBody').innerHTML=`<div class="astage">${nx?cardHTML(nx,'back'):''}${cardHTML(st,'top')}</div>
- <p class="ahint">Swipe right for present, left for absent</p>
- <div class="abtns"><button class="no" id="aNo" aria-label="Absent">✗</button><button class="yes" id="aYes" aria-label="Present">✓</button></div>`;
+ <p class="ahint">Swipe right for present, left for absent. Skip if not here yet.</p>
+ <div class="abtns"><button class="no" id="aNo" aria-label="Absent">✗</button><button class="skip" id="aSkip" aria-label="Skip, mark later">Skip</button><button class="yes" id="aYes" aria-label="Present">✓</button></div>`;
  const card=$('#aBody .acard.top');bindSwipe(card,dec);
- $('#aNo').onclick=()=>dec('a');$('#aYes').onclick=()=>dec('p');
+ $('#aNo').onclick=()=>dec('a');$('#aYes').onclick=()=>dec('p');$('#aSkip').onclick=()=>dec('s');
 }
 function dec(v){const r=run;if(!r||r.busy||r.idx>=r.list.length)return;r.busy=true;const st=r.list[r.idx];
- r.hist.push([st.id,r.marks[st.id]]);r.marks[st.id]=v;r.dirty=true;
+ r.hist.push([st.id,r.marks[st.id]]);if(v==='s')delete r.marks[st.id];else r.marks[st.id]=v;r.dirty=true;
  const card=$('#aBody .acard.top'),dir=v==='p'?1:-1;
- if(card){card.style.transition='transform .25s ease-in,opacity .25s';card.querySelector(v==='p'?'.sp':'.sa').style.opacity=1;
-  card.style.transform=`translateX(${dir*130}vw) rotate(${dir*24}deg)`;card.style.opacity='0'}
- if(navigator.vibrate)navigator.vibrate(v==='p'?15:[20,40,20]);
+ if(card){card.style.transition='transform .25s ease-in,opacity .25s';
+  if(v==='s')card.style.transform='translateY(-110vh)';else{card.querySelector(v==='p'?'.sp':'.sa').style.opacity=1;
+  card.style.transform=`translateX(${dir*130}vw) rotate(${dir*24}deg)`}card.style.opacity='0'}
+ if(navigator.vibrate)navigator.vibrate(v==='p'?15:v==='s'?8:[20,40,20]);
  setTimeout(()=>{r.busy=false;r.idx++;if(run===r)showCard()},230)}
 function undo(){const r=run;if(!r||!r.hist.length)return;const [id,prev]=r.hist.pop();if(prev)r.marks[id]=prev;else delete r.marks[id];
  r.idx=r.list.findIndex(x=>x.id===id);showCard()}
@@ -788,10 +790,10 @@ function showReview(){const r=run;$('#aBar').style.width='100%';$('#aUndo').clas
  const abs=r.list.filter(x=>r.marks[x.id]==='a'),rest=r.list.filter(x=>r.marks[x.id]!=='a');
  $('#aBody').innerHTML=`<div class="rev"><div class="sum"><div class="g"><small>Present</small><b>${P}</b></div><div class="r"><small>Absent</small><b>${A}</b></div><div><small>Not marked</small><b>${U}</b></div></div>
  ${abs.length?`<div class="fh r">Absent<i>${abs.length}</i></div>${abs.map(row).join('')}${r.who==='t'?'':'<p class="hint">Tap the WhatsApp button to message a parent.</p>'}`:''}
- <div class="fh">Everyone</div>${rest.map(row).join('')}<p class="hint">Tap Present / Absent to switch.</p>
+ <div class="fh">Everyone</div>${rest.map(row).join('')}<p class="hint">Tap to switch: Present → Absent → Not marked. Skipped people stay “Not marked” until you change them.</p>
  ${r.rec?`<button class="btn dan" id="aDel" style="width:100%;margin-top:14px">Delete this day's record</button>`:''}</div>
  <div class="rsave">${r.rec?'':'<button class="btn" id="aAgain">Back to cards</button>'}<button class="btn pri" id="aSave">Save</button></div>`;
- $('#aBody .rev').onclick=e=>{const b=e.target.closest('[data-tg]');if(!b)return;const id=b.dataset.tg;r.marks[id]=r.marks[id]==='p'?'a':'p';r.dirty=true;const y=$('#aBody .rev').scrollTop;showReview();$('#aBody .rev').scrollTop=y};
+ $('#aBody .rev').onclick=e=>{const b=e.target.closest('[data-tg]');if(!b)return;const id=b.dataset.tg;const m=r.marks[id];if(m==='p')r.marks[id]='a';else if(m==='a')delete r.marks[id];else r.marks[id]='p';r.dirty=true;const y=$('#aBody .rev').scrollTop;showReview();$('#aBody .rev').scrollTop=y};
  if($('#aAgain'))$('#aAgain').onclick=()=>{r.idx=Math.max(0,r.list.findIndex(x=>!r.marks[x.id]));if(r.idx<0||r.list.every(x=>r.marks[x.id]))r.idx=r.list.length-1;showCard()};
  if($('#aDel'))$('#aDel').onclick=async()=>{await delAtt(r.rec.id);closeAtt();render();toast('Record deleted')};
  $('#aSave').onclick=async()=>{$('#aSave').disabled=true;
@@ -964,7 +966,7 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.5 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
+ <p class="hint">Student Directory 1.6 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
