@@ -561,12 +561,35 @@ function renderFees(){
  const later=students.flatMap(s=>unpaid(s,mEnd)).filter(x=>x.due>t).reduce((a,x)=>a+x.amt,0);
  const noFee=students.filter(s=>!hasFee(s)).length;
  const sec=(cl,title,list)=>list.length?`<div class="fh ${cl}">${title}<i>${list.length}</i></div>${list.map(x=>feeRow(x,t)).join('')}`:'';
- $('#feesView').innerHTML=`<div class="sum"><div class="g"><small>Collected in ${esc(MON[t.getMonth()])}</small><b>${esc(money(got))}</b></div>
+ $('#feesView').innerHTML=`<button class="btn" id="fProfit" style="display:flex;width:100%;margin-bottom:12px;justify-content:space-between;align-items:center;padding:0 16px;font-weight:700"><span>💰 My profit</span><span>›</span></button><div class="sum"><div class="g"><small>Collected in ${esc(MON[t.getMonth()])}</small><b>${esc(money(got))}</b></div>
  <div class="r"><small>Pending now</small><b>${esc(money(pend))}</b></div><div><small>Due later in ${esc(MON[t.getMonth()])}</small><b>${esc(money(later))}</b></div></div>
  ${n?'':`<div class="allclear"><b>All clear today</b>No fees are due or overdue.</div>`}
  ${sec('r','Overdue',over)}${sec('o','Due today',tod)}${sec('','Coming up (next 3 days)',up)}
  ${noFee?`<p class="hint" style="margin-top:16px">${noFee} student${noFee>1?'s have':' has'} no fee set. Open a student and tap Edit to add the admission date and monthly fee.</p>`:''}`;
 }
+/* ---------- my profit: fees collected in a month, split with the institute, minus teachers' salaries ---------- */
+async function showProfit(m){const t0=T0(),cur=new Date(t0.getFullYear(),t0.getMonth(),1);m=m||cur;
+ const v=await getMeta('share');const sh=v==null||!isFinite(+v)?55:+v,ym=pKey(m);
+ const pays=students.flatMap(s=>(s.payments||[]).filter(x=>(x.on||'').startsWith(ym)));
+ const got=pays.reduce((c,x)=>c+Number(x.amt||0),0),inst=Math.round(got*(100-sh)/100),mine=got-inst;
+ const tch=teachers.filter(x=>Number(x.salary)>0).sort((a,b)=>a.name.localeCompare(b.name)),sal=tch.reduce((c,x)=>c+Number(x.salary),0),prof=mine-sal;
+ const noSal=teachers.length-tch.length;
+ openSheet(`<h2>My profit<button class="close" aria-label="Close">×</button></h2>
+ <div class="calhead" style="margin-top:0"><button class="ib2" id="pPrev" aria-label="Previous month">‹</button><b>${esc(MON[m.getMonth()]+' '+m.getFullYear())}</b><button class="ib2" id="pNext" aria-label="Next month" ${+m>=+cur?'disabled':''}>›</button></div>
+ <div class="kv">
+ <div><small>Fees collected</small><p><b>${esc(money(got))}</b> · ${pays.length} payment${pays.length===1?'':'s'}</p></div>
+ <div><small>Munawar Institute share (${esc(100-sh)}%)</small><p style="color:var(--bad)">− ${esc(money(inst))}</p></div>
+ <div><small>Your share (${esc(sh)}%)</small><p><b>${esc(money(mine))}</b></p></div>
+ <div><small>Teachers' salaries</small><p style="color:var(--bad)">− ${esc(money(sal))}</p>
+  ${tch.map(x=>`<p style="font-size:14px;color:var(--mute)">${esc(x.name)} · ${esc(money(x.salary))}</p>`).join('')}</div>
+ <div><small>Your profit for ${esc(MON[m.getMonth()])}</small><p style="font-size:24px;font-weight:800;color:${prof<0?'var(--bad)':'var(--ok)'}">${prof<0?'− ':''}${esc(money(Math.abs(prof)))}</p></div>
+ </div>
+ ${noSal?`<p class="hint">${noSal} teacher${noSal>1?'s have':' has'} no salary set. Add it in Attendance → Teachers → open the teacher → Edit.</p>`:''}
+ <p class="hint">Fees collected counts payments marked paid in this month. Salaries are each teacher's current monthly salary.</p>
+ <label class="f" for="pSh">Your share of fees (%)</label><input class="inp" id="pSh" type="number" inputmode="numeric" min="0" max="100" step="1" value="${esc(sh)}">`);
+ $('#pPrev').onclick=()=>showProfit(new Date(m.getFullYear(),m.getMonth()-1,1));
+ $('#pNext').onclick=()=>{if(+m<+cur)showProfit(new Date(m.getFullYear(),m.getMonth()+1,1))};
+ $('#pSh').onchange=async e=>{const n=Math.round(Number(e.target.value));if(!(n>=0&&n<=100)){toast('Enter a number from 0 to 100');return}await setMeta('share',n);showProfit(m)}}
 async function markPaid(id,p){const s=students.find(x=>x.id===id);if(!s)return;
  const x=unpaid(s,addDays(T0(),800)).find(u=>u.p===p);if(!x)return;
  const pay={p,amt:x.amt,on:ymd(new Date()),id:crypto.randomUUID()};
@@ -846,6 +869,7 @@ function showTeacherForm(t){const isNew=!t;t=t||{name:'',phones:[],subject:'',ph
  <label class="f" for="tName">Name *</label><input class="inp" id="tName" autocomplete="off" value="${esc(t.name)}">
  ${PHONE_FIELD.replace(' WhatsApp fee reminders and absent messages go to it.','')}
  <label class="f" for="tSub">Subject</label><input class="inp" id="tSub" autocomplete="off" placeholder="e.g. Physics" value="${esc(t.subject||'')}">
+ <label class="f" for="tSal">Monthly salary (₹)</label><input class="inp" id="tSal" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 8000" value="${esc(t.salary||'')}">
  <label class="f" for="tNote">Note</label><textarea class="inp" id="tNote">${esc(t.note||'')}</textarea>
  <div class="err" id="tErr"></div><div class="acts"><button class="btn" data-close>Cancel</button><button class="btn pri" id="tSave">Save</button></div>`);
  const getP=mountPhones(phonesOf(t));
@@ -854,14 +878,14 @@ function showTeacherForm(t){const isNew=!t;t=t||{name:'',phones:[],subject:'',ph
  $('#pFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)try{photo=await shrink(f);drawPv()}catch{toast('That file is not a photo')}};
  $('#tSave').onclick=async()=>{const name=$('#tName').value.trim(),phones=getP();
   if(!name){$('#tErr').textContent='Please enter a name.';return}const pe=badPhones(phones);if(pe){$('#tErr').textContent=pe;return}
-  const now=Date.now(),nt={...t,id:t.id||crypto.randomUUID(),name,phones,phone:mainNum({phones}),subject:$('#tSub').value.trim(),note:$('#tNote').value.trim(),photo,created:t.created||now,updated:now};
+  const now=Date.now(),nt={...t,id:t.id||crypto.randomUUID(),name,phones,phone:mainNum({phones}),subject:$('#tSub').value.trim(),salary:Math.max(0,Math.round(Number($('#tSal').value)||0)),note:$('#tNote').value.trim(),photo,created:t.created||now,updated:now};
   $('#tSave').disabled=true;try{await saveTeacher(nt);if(isNew)closeSheet();else showTeacher(nt.id);render();toast(isNew?'Teacher added':'Updated')}
   catch{$('#tErr').textContent='Could not save. Try again.';$('#tSave').disabled=false}};
  if(isNew)setTimeout(()=>$('#tName')?.focus(),250)}
 function showTeacher(id){const t=teachers.find(x=>x.id===id);if(!t)return;
  openSheet(`<h2><span></span><button class="close" aria-label="Close">×</button></h2>
  ${avatar(t,'av big')}<p class="dname">${esc(t.name)}</p><p class="dcls">${esc(t.subject||'Teacher')}</p>
- <div class="kv">${phoneRows(t)}${t.note?`<div><small>Note</small><p>${esc(t.note)}</p></div>`:''}</div>
+ <div class="kv">${phoneRows(t)}${t.salary>0?`<div><small>Monthly salary</small><p>${esc(money(t.salary))}</p></div>`:''}${t.note?`<div><small>Note</small><p>${esc(t.note)}</p></div>`:''}</div>
  <div id="stuCal">${stuCal(t,new Date(T0().getFullYear(),T0().getMonth(),1),'t')}</div>
  <div class="acts"><button class="btn dan" id="tDel">Delete</button><button class="btn pri" id="tEdit">Edit</button></div>`);
  $('#sheet').onclick=e=>{const sm=e.target.closest('[data-sm]');if(sm){const [y,m]=sm.dataset.sm.split('|').map(Number);$('#stuCal').innerHTML=stuCal(t,new Date(y,m,1),'t')}};
@@ -988,7 +1012,7 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.8 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
+ <p class="hint">Student Directory 1.9 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
@@ -1040,7 +1064,7 @@ $('#cNext').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);r
 $('#attView').onclick=e=>{const w=e.target.closest('[data-w]');if(w){attWho=w.dataset.w;renderAttTab();return}
  if(e.target.closest('#tAdd')){showTeacherForm();return}const tw=e.target.closest('[data-tid]');if(tw){showTeacher(tw.dataset.tid);return}
  const d=e.target.closest('[data-day]');if(d){showDay(d.dataset.day);return}const ed=e.target.closest('[data-edit]');if(ed)editRec(ed.dataset.edit)};
-$('#feesView').onclick=e=>{const pay=e.target.closest('[data-pay]');if(pay){const [i,p]=pay.dataset.pay.split('|');markPaid(i,p);return}
+$('#feesView').onclick=e=>{if(e.target.closest('#fProfit')){showProfit();return}const pay=e.target.closest('[data-pay]');if(pay){const [i,p]=pay.dataset.pay.split('|');markPaid(i,p);return}
  const w=e.target.closest('.who');if(w)showDetail(w.dataset.id)};
 $('#btnSettings').onclick=showSettings;
 $('#btnLock').onclick=lock;
