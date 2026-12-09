@@ -92,6 +92,13 @@ header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;paddin
 main{max-width:760px;margin:0 auto;padding:12px 12px calc(170px + env(safe-area-inset-bottom))}
 .nudge{background:light-dark(#fff1e6,#2b1d14);border:1px solid light-dark(#f6c9a6,#5a3a22);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;display:flex;gap:10px;align-items:center}
 .nudge span{flex:1}
+.miss{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 14px;margin-bottom:12px}
+.miss b{display:block;font-size:13px;color:var(--mute);margin:6px 0 2px}
+.miss button{display:flex;width:100%;justify-content:space-between;align-items:center;background:none;border:0;border-top:1px solid var(--line);padding:11px 0;font:inherit;font-size:15px;color:var(--ink);text-align:left}
+.miss b+button{border-top:0}.miss button i{font-style:normal;color:var(--accent);font-weight:700}
+.mbar{display:flex;align-items:center;gap:10px;background:light-dark(#e3eef1,#17333b);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px}
+.mbar span{flex:1}.mbar button{border:0;background:var(--brand);color:#fff;border-radius:8px;min-height:36px;padding:0 12px;font-weight:600}
+.row.closed{opacity:.6}
 .nudge button{border:0;background:var(--accent);color:#fff;border-radius:8px;min-height:38px;padding:0 12px;font-weight:600}
 .row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 12px;margin-bottom:8px}
 .row .who{flex:1;display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;text-align:left;min-height:56px}
@@ -200,7 +207,7 @@ button.call{border:0}
 .rsave .btn{flex:1;min-height:52px}
 </style>
 <main>
- <div id="stuView"><div id="nudge"></div><div id="list"></div></div>
+ <div id="stuView"><div id="nudge"></div><div id="miss"></div><div id="list"></div></div>
  <div id="feesView" class="hide"></div>
  <div id="attView" class="hide">
   <div class="seg" id="aSeg"><button data-w="s" class="on">Students</button><button data-w="t">Teachers</button></div>
@@ -398,7 +405,7 @@ async function dekFromPin(keys,pin){const k=await kdf(pin,unb64(keys.pinSalt),ke
 async function dekFromRC(keys,code){const k=await kdf(normRC(code),unb64(keys.rcSalt),keys.rcIter);return unseal(k,keys.byRc)}
 
 /* ---------- state ---------- */
-let keys=null,dekRaw=null,dek=null,students=[],enqs=[],atts=[],teachers=[],attWho='s',calM=null,query='',cls='',hiddenAt=0,tab='students',eq='',eFilter='open';
+let keys=null,dekRaw=null,dek=null,students=[],enqs=[],atts=[],teachers=[],attWho='s',calM=null,miss='',query='',cls='',hiddenAt=0,tab='students',eq='',eFilter='open';
 const AUTOLOCK_DEFAULT=60;
 /* VIEWS: students, fees, enquiries, attendance. Enquiries (kind:'enq') and attendance days (kind:'att') share the encrypted 'students' store. Next: lectures. */
 
@@ -509,16 +516,24 @@ function render(){
  $('#chips').innerHTML=cs.length?['',...cs].map(c=>`<button data-c="${esc(c)}" class="${c===cls?'on':''}">${c?esc(c):'All'}</button>`).join(''):'';
  $('#count').textContent=students.length?String(students.length):'';
  const q=query.trim().toLowerCase(),qd=q.replace(/\D/g,'');
- const list=students.filter(s=>(!cls||(s.cls||'').trim()===cls)&&(!q||
+ const MF=MISS.find(m=>m.k===miss);
+ const list=students.filter(s=>(!MF||(!s.closed&&MF.t(s)))&&(!cls||(s.cls||'').trim()===cls)&&(!q||
   [s.name,s.cls,s.note].some(v=>(v||'').toLowerCase().includes(q))||(qd.length>=3&&anyNum(s,qd))))
   .sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  $('#qx').classList.toggle('hide',!query);
  if(!students.length){$('#list').innerHTML=`<div class="empty">${ICON.book}<b>No students yet</b>Tap “Add student” to save the first one.</div>`}
  else if(!list.length){$('#list').innerHTML=`<div class="empty"><b>No match</b>Nothing found for “${esc(query||cls)}”.</div>`}
- else $('#list').innerHTML=list.map(s=>`<div class="row"><button class="who" data-id="${esc(s.id)}">${avatar(s)}<div style="min-width:0"><b>${esc(s.name)}</b><span>${esc([s.cls,mainNum(s)].filter(Boolean).join(' · '))}</span></div></button>
+ else $('#list').innerHTML=list.map(s=>`<div class="row${s.closed?' closed':''}"><button class="who" data-id="${esc(s.id)}">${avatar(s)}<div style="min-width:0"><b>${esc(s.name)}</b><span>${esc([s.closed?'Closed':'',s.cls,mainNum(s)].filter(Boolean).join(' · '))}</span></div></button>
   ${callBtn(s,'call',ICON.phone,'Call '+s.name)}</div>`).join('');
- renderNudge();renderFees();renderEnq();renderAttTab();
+ renderNudge();renderMiss();renderFees();renderEnq();renderAttTab();
 }
+/* Missing details: counts of active (not closed) students with gaps. Tapping one filters the list. */
+const MISS=[{k:'fee',l:'no fee set',t:s=>!(Number(s.fee)>0)},{k:'num',l:'no phone number',t:s=>!mainNum(s)},{k:'date',l:'no admission date',t:s=>!validD(s.admDate)},{k:'cls',l:'no class or batch',t:s=>!(s.cls||'').trim()}];
+function renderMiss(){const el=$('#miss'),act=students.filter(s=>!s.closed),MF=MISS.find(m=>m.k===miss);
+ if(MF){const n=act.filter(MF.t).length;el.innerHTML=`<div class="mbar"><span>Showing ${n} student${n===1?'':'s'} with ${MF.l}. Tap a name, then Edit to fix.</span><button id="mAll">Show all</button></div>`;$('#mAll').onclick=()=>{miss='';render()};return}
+ const rows=MISS.map(m=>[m,act.filter(m.t).length]).filter(([,n])=>n);
+ el.innerHTML=rows.length?`<div class="miss"><b>Missing details</b>${rows.map(([m,n])=>`<button data-m="${m.k}"><span>${n} student${n===1?' has':'s have'} ${m.l}</span><i>›</i></button>`).join('')}</div>`:'';
+ el.onclick=e=>{const b=e.target.closest('[data-m]');if(b){miss=b.dataset.m;cls='';render();window.scrollTo(0,0)}}}
 async function renderNudge(){
  const last=await getMeta('lastBackup');const el=$('#nudge');
  if(students.length&&(!last||Date.now()-last>30*864e5))
@@ -676,8 +691,11 @@ function dayIndex(who='s'){const m=new Map();
  for(const d of m.values())for(const i of d.p)d.a.delete(i);return m}
 function calGrid(y,m,cell){const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate();let h=WD.map(w=>`<div class="wd">${w[0]}</div>`).join('');
  for(let i=0;i<first;i++)h+='<div class="d empty"></div>';for(let d=1;d<=n;d++)h+=cell(ymd(new Date(y,m,d)),d);return `<div class="cal">${h}</div>`}
-const stuOf=b=>students.filter(s=>b===ALL||(s.cls||'').trim()===b).sort((a,c)=>a.name.localeCompare(c.name));
+const stuOf=b=>students.filter(s=>!s.closed&&(b===ALL||(s.cls||'').trim()===b)).sort((a,c)=>a.name.localeCompare(c.name));
 const findRec=(date,b,who='s')=>atts.find(r=>!r.holiday&&r.date===date&&r.batch===b&&whoOf(r)===who);
+/* People already marked that day in another class's record, so they are not asked again (e.g. All after Class 10). */
+const doneElse=(date,b,who,id)=>{const o=new Set();atts.forEach(r=>{if(!r.holiday&&r.date===date&&whoOf(r)===who&&r.id!==id&&r.batch!==b)[...(r.present||[]),...(r.absent||[])].forEach(i=>o.add(i))});return o};
+const runList=(date,b,who,rec)=>{const o=doneElse(date,b,who,rec?.id),mine=new Set([...(rec?.present||[]),...(rec?.absent||[])]);return listOf(b,who).filter(x=>mine.has(x.id)||!o.has(x.id))};
 const tchSorted=()=>[...teachers].sort((a,c)=>a.name.localeCompare(c.name));
 const listOf=(b,who)=>who==='t'?tchSorted():stuOf(b);
 const groupName=(b,who)=>who==='t'?'All teachers':batchName(b);
@@ -727,8 +745,9 @@ function startAtt(){const W=attWho;
  openSheet(`<h2>${W==='t'?'Teachers attendance':'Take attendance'}<button class="close" aria-label="Close">×</button></h2>
  <label class="f" for="aDate">Date</label><input class="inp" id="aDate" type="date" value="${t}" max="${t}">
  <div class="sec">${W==='t'?'Start':'Class or batch'}</div><div class="set" id="aPick"></div>`);
- const draw=()=>{const d=$('#aDate').value||t;$('#aPick').innerHTML=opts.map(b=>{const r=findRec(d,b,W),n=listOf(b,W).length;
-  return `<button class="btn" data-b="${esc(b)}" ${n?'':'disabled'}>${esc(groupName(b,W))} <small>${r?`Done · ${(r.present||[]).length}/${n} · edit`:n+' '+unit+(n>1?'s':'')}</small></button>`}).join('')};
+ const draw=()=>{const d=$('#aDate').value||t;$('#aPick').innerHTML=opts.map(b=>{const r=findRec(d,b,W),all=listOf(b,W).length,n=runList(d,b,W,r).length,sk=all-n;
+  const info=r?`Done · ${(r.present||[]).length}/${n} · edit`:!all?'0 '+unit+'s':!n?'Everyone already marked in other classes':`${n} ${unit}${n>1?'s':''}${sk?` · ${sk} already marked`:''}`;
+  return `<button class="btn" data-b="${esc(b)}" ${n?'':'disabled'}>${esc(groupName(b,W))} <small>${info}</small></button>`}).join('')};
  draw();$('#aDate').onchange=draw;
  $('#aPick').onclick=e=>{const b=e.target.closest('[data-b]');if(!b)return;const d=validD($('#aDate').value)?$('#aDate').value:t;
   const r=findRec(d,b.dataset.b,W);toAtt();openRun(d,b.dataset.b,r,!!r,W)};
@@ -739,9 +758,10 @@ function toAtt(){$('#sheetWrap').classList.add('hide');$('#sheet').innerHTML='';
 function closeAtt(){if(!attOpen)return;attOpen=false;run=null;$('#att').classList.add('hide');$('#aBody').innerHTML='';document.body.style.overflow='';history.back()}
 window.addEventListener('popstate',()=>{if(attOpen){attOpen=false;run=null;setTimeout(render,0);$('#att').classList.add('hide');$('#aBody').innerHTML='';document.body.style.overflow=''}});
 function openRun(date,batch,rec,review,who='s'){
- const list=listOf(batch,who),marks={};if(rec){(rec.present||[]).forEach(i=>marks[i]='p');(rec.absent||[]).forEach(i=>marks[i]='a')}
+ const list=runList(date,batch,who,rec),marks={};if(rec){(rec.present||[]).forEach(i=>marks[i]='p');(rec.absent||[]).forEach(i=>marks[i]='a')}
  run={date,batch,list,queue:list,marks,idx:0,hist:[],rec,id:rec?.id||crypto.randomUUID(),saved:!!rec,q:Promise.resolve(),dirty:false,who};
  $('#aTitle').textContent=groupName(batch,who);$('#aClose').onclick=async()=>{const r=run;if(r)await r.q;closeAtt();render()};
+ if(!list.length){closeAtt();toast('Everyone here is already marked today');return}
  if(review)showReview();else showCard();
 }
 function cardHTML(st,cls){return `<div class="acard ${cls}">${st.photo?`<img class="ph" src="${esc(st.photo)}" alt="">`:`<div class="ph" style="background:${colorFor(st.name)}">${esc(initials(st.name))}</div>`}
@@ -867,7 +887,7 @@ function ask(title,text,okText,onOk,danger){
 /* detail */
 function showDetail(id){const s=students.find(x=>x.id===id);if(!s)return;
  openSheet(`<h2><span></span><button class="close" aria-label="Close">×</button></h2>
- ${avatar(s,'av big')}<p class="dname">${esc(s.name)}</p><p class="dcls">${esc(s.cls||'No class set')}</p>
+ ${avatar(s,'av big')}<p class="dname">${esc(s.name)}</p><p class="dcls">${esc(s.cls||'No class set')}${s.closed?' · <b>Closed</b>':''}</p>
  ${mainP(s)?`<a class="bigcall" href="tel:${esc(telOf(mainNum(s)))}">${ICON.phone}Call ${esc(mainP(s).label==='Personal'?mainNum(s):mainP(s).label)}</a>`:''}
  <div class="kv">${phoneRows(s)}
  ${s.note?`<div><small>Note</small><p>${esc(s.note)}</p></div>`:''}
@@ -922,6 +942,7 @@ function showForm(s,pre,after){
  <label class="f" for="fFrom">Count unpaid fees from</label><input class="inp" id="fFrom" type="date" value="${esc(s.feeFrom||'')}">
  <p class="hint">Months before this date are treated as already settled. Fees fall due every month on the admission day.</p>
  <label class="f" for="fNote">Note</label><textarea class="inp" id="fNote" placeholder="Parent's name, fee status, anything useful">${esc(s.note)}</textarea>
+ <label class="check" style="margin-top:16px"><input type="checkbox" id="fClosed" ${s.closed?'checked':''}><span><b>Closed</b> (has left). Will not show in attendance or in missing details.</span></label>
  <div class="err" id="fErr"></div>
  <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn pri" id="fSave">Save</button></div>`);
  const getP=mountPhones(phonesOf(s));
@@ -943,7 +964,7 @@ function showForm(s,pre,after){
   if(fee>0&&!validD(adm)){$('#fErr').textContent='Please enter the admission date, so the app knows when fees are due.';$('#fAdm').focus();return}
   if(validD(adm)&&!validD(from))from=defaultFrom(adm);
   const now=Date.now();const id=s.id||crypto.randomUUID();
-  const st={id,name,phones,phone:mainNum({phones}),cls:c,note,photo,admDate:validD(adm)?adm:'',fee,feeFrom:validD(adm)?from:'',payments:s.payments||[],created:s.created||now,updated:now};
+  const st={id,name,phones,phone:mainNum({phones}),cls:c,note,photo,admDate:validD(adm)?adm:'',fee,feeFrom:validD(adm)?from:'',payments:s.payments||[],...($('#fClosed').checked?{closed:true}:{}),created:s.created||now,updated:now};
   $('#fSave').disabled=true;
   try{await saveStudent(st);closeSheet();if(after)await after(st);render();if(!after)toast(isNew?'Saved':'Updated')}
   catch(e){$('#fErr').textContent='Could not save. The phone may be out of space.';$('#fSave').disabled=false}};
@@ -967,7 +988,7 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.7 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
+ <p class="hint">Student Directory 1.8 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
