@@ -561,12 +561,39 @@ function renderFees(){
  const later=students.flatMap(s=>unpaid(s,mEnd)).filter(x=>x.due>t).reduce((a,x)=>a+x.amt,0);
  const noFee=students.filter(s=>!hasFee(s)).length;
  const sec=(cl,title,list)=>list.length?`<div class="fh ${cl}">${title}<i>${list.length}</i></div>${list.map(x=>feeRow(x,t)).join('')}`:'';
- $('#feesView').innerHTML=`<button class="btn" id="fProfit" style="display:flex;width:100%;margin-bottom:12px;justify-content:space-between;align-items:center;padding:0 16px;font-weight:700"><span>💰 My profit</span><span>›</span></button><div class="sum"><div class="g"><small>Collected in ${esc(MON[t.getMonth()])}</small><b>${esc(money(got))}</b></div>
+ $('#feesView').innerHTML=`<button class="btn" id="fProfit" style="display:flex;width:100%;margin-bottom:12px;justify-content:space-between;align-items:center;padding:0 16px;font-weight:700"><span>💰 My profit</span><span>›</span></button><button class="btn" id="fMonth" style="display:flex;width:100%;margin-bottom:12px;justify-content:space-between;align-items:center;padding:0 16px;font-weight:700"><span>📅 All fees by month</span><span>›</span></button><div class="sum"><div class="g"><small>Collected in ${esc(MON[t.getMonth()])}</small><b>${esc(money(got))}</b></div>
  <div class="r"><small>Pending now</small><b>${esc(money(pend))}</b></div><div><small>Due later in ${esc(MON[t.getMonth()])}</small><b>${esc(money(later))}</b></div></div>
  ${n?'':`<div class="allclear"><b>All clear today</b>No fees are due or overdue.</div>`}
  ${sec('r','Overdue',over)}${sec('o','Due today',tod)}${sec('','Coming up (next 3 days)',up)}
  ${noFee?`<p class="hint" style="margin-top:16px">${noFee} student${noFee>1?'s have':' has'} no fee set. Open a student and tap Edit to add the admission date and monthly fee.</p>`:''}`;
 }
+/* ---------- all fees by month: every student's fee for one month, paid or not, so advance payments can be marked ---------- */
+let fmF='all';
+function showFeeMonth(m){const t0=T0(),cur=new Date(t0.getFullYear(),t0.getMonth(),1);m=m||cur;const ym=pKey(m);
+ const rows=students.filter(hasFee).map(s=>{const pay=(s.payments||[]).find(x=>x.p===ym);
+  const from=parseD(validD(s.feeFrom)?s.feeFrom:s.admDate),due=dueIn(m.getFullYear(),m.getMonth(),parseD(s.admDate).getDate());
+  if(!pay&&(due<from||s.closed))return null;return {s,pay,due,amt:pay?Number(pay.amt||0):Number(s.fee)}}).filter(Boolean)
+  .sort((a,b)=>(!!a.pay-!!b.pay)||a.s.name.localeCompare(b.s.name));
+ const paid=rows.filter(r=>r.pay),un=rows.filter(r=>!r.pay),sum=l=>l.reduce((c,r)=>c+r.amt,0),fut=+m>+cur;
+ const show=fmF==='paid'?paid:fmF==='un'?un:rows,maxM=new Date(cur.getFullYear(),cur.getMonth()+12,1);
+ const row=r=>{const s=r.s;return `<div class="frow" style="display:flex;align-items:center;gap:10px">${avatar(s)}<div style="flex:1;min-width:0"><b>${esc(s.name)}</b>
+  <div style="font-size:13px;color:var(--mute)">${esc([s.cls,money(r.amt)].filter(Boolean).join(' · '))} · ${r.pay?`<span style="color:var(--ok);font-weight:700">Paid ${esc(fmtD(parseD(r.pay.on)))}</span>`:`${r.due<t0?'<span style="color:var(--bad);font-weight:700">Unpaid</span>':'Due '+esc(fmtD(r.due))}`}</div></div>
+  ${r.pay?`<button class="mini" style="flex:none;width:44px" data-unpay="${esc(s.id)}|${esc(r.pay.id)}" aria-label="Remove payment">×</button>`:`<button class="mini ok" style="flex:none;padding:0 12px" data-pay="${esc(s.id)}|${esc(ym)}">${ICON.tick}${fut?'Paid early':'Paid'}</button>`}</div>`};
+ openSheet(`<h2>All fees by month<button class="close" aria-label="Close">×</button></h2>
+ <div class="calhead" style="margin-top:0"><button class="ib2" id="fmPrev" aria-label="Previous month">‹</button><b>${esc(MON[m.getMonth()]+' '+m.getFullYear())}${fut?' <small style="color:var(--mute)">(upcoming)</small>':''}</b><button class="ib2" id="fmNext" aria-label="Next month" ${+m>=+maxM?'disabled':''}>›</button></div>
+ <div class="sum"><div class="g"><small>Paid</small><b>${paid.length}/${rows.length}</b></div><div class="g"><small>Received</small><b>${esc(money(sum(paid)))}</b></div><div class="r"><small>Remaining</small><b>${esc(money(sum(un)))}</b></div></div>
+ <div class="fchips" id="fmChips">${[['all','All',rows.length],['un','Not paid',un.length],['paid','Paid',paid.length]].map(([k,l,n])=>`<button data-f="${k}" class="${k===fmF?'on':''}">${l} (${n})</button>`).join('')}</div>
+ ${show.length?show.map(row).join(''):`<p class="hint" style="text-align:center;padding:16px">${rows.length?'Nobody here.':'No fees for this month.'}</p>`}
+ <p class="hint">Use › to go to coming months and tap “Paid early” for students who paid in advance. Those months will not show as due later.</p>`);
+ const re=()=>showFeeMonth(m);
+ $('#fmPrev').onclick=()=>showFeeMonth(new Date(m.getFullYear(),m.getMonth()-1,1));
+ $('#fmNext').onclick=()=>{if(+m<+maxM)showFeeMonth(new Date(m.getFullYear(),m.getMonth()+1,1))};
+ $('#sheet').onclick=async e=>{const f=e.target.closest('#fmChips [data-f]');if(f){fmF=f.dataset.f;re();return}
+  const pb=e.target.closest('[data-pay]');if(pb){const [i,p]=pb.dataset.pay.split('|');pb.disabled=true;await markPaid(i,p,re);return}
+  const ub=e.target.closest('[data-unpay]');if(ub){const [i,pid]=ub.dataset.unpay.split('|');const st=students.find(z=>z.id===i),py=st&&(st.payments||[]).find(z=>z.id===pid);if(!py)return;
+   try{await saveStudent({...st,payments:st.payments.filter(z=>z.id!==pid)});render();re();
+    toast(`${st.name}: ${monName(py.p)} payment removed`,'Undo',async()=>{const c=students.find(z=>z.id===i);if(!c)return;await saveStudent({...c,payments:[...(c.payments||[]),py]});render();re();toast('Undone')})}
+   catch{toast('Could not save. Try again.')}}}}
 /* ---------- my profit: fees collected in a month, split with the institute, minus teachers' salaries ---------- */
 async function showProfit(m){const t0=T0(),cur=new Date(t0.getFullYear(),t0.getMonth(),1);m=m||cur;
  const v=await getMeta('share');const sh=v==null||!isFinite(+v)?55:+v,ym=pKey(m);
@@ -590,14 +617,15 @@ async function showProfit(m){const t0=T0(),cur=new Date(t0.getFullYear(),t0.getM
  $('#pPrev').onclick=()=>showProfit(new Date(m.getFullYear(),m.getMonth()-1,1));
  $('#pNext').onclick=()=>{if(+m<+cur)showProfit(new Date(m.getFullYear(),m.getMonth()+1,1))};
  $('#pSh').onchange=async e=>{const n=Math.round(Number(e.target.value));if(!(n>=0&&n<=100)){toast('Enter a number from 0 to 100');return}await setMeta('share',n);showProfit(m)}}
-async function markPaid(id,p){const s=students.find(x=>x.id===id);if(!s)return;
+async function markPaid(id,p,re){const s=students.find(x=>x.id===id);if(!s)return;
  const x=unpaid(s,addDays(T0(),800)).find(u=>u.p===p);if(!x)return;
  const pay={p,amt:x.amt,on:ymd(new Date()),id:crypto.randomUUID()};
  const ns={...s,payments:[...(s.payments||[]),pay]};
- try{await saveStudent(ns);render();if(!$('#sheetWrap').classList.contains('hide'))showDetail(id);
+ const back=()=>{if(re)re();else if(!$('#sheetWrap').classList.contains('hide'))showDetail(id)};
+ try{await saveStudent(ns);render();back();
   toast(`${s.name}: ${monName(p)} marked paid`,'Undo',async()=>{const cur=students.find(z=>z.id===id);if(!cur)return;
    await saveStudent({...cur,payments:(cur.payments||[]).filter(z=>z.id!==pay.id)});render();
-   if(!$('#sheetWrap').classList.contains('hide'))showDetail(id);toast('Undone')})}
+   back();toast('Undone')})}
  catch{toast('Could not save. Try again.')}}
 function setTab(t){tab=t;
  $('#tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
@@ -1012,7 +1040,7 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.9 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
+ <p class="hint">Student Directory 1.10 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
@@ -1064,7 +1092,7 @@ $('#cNext').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);r
 $('#attView').onclick=e=>{const w=e.target.closest('[data-w]');if(w){attWho=w.dataset.w;renderAttTab();return}
  if(e.target.closest('#tAdd')){showTeacherForm();return}const tw=e.target.closest('[data-tid]');if(tw){showTeacher(tw.dataset.tid);return}
  const d=e.target.closest('[data-day]');if(d){showDay(d.dataset.day);return}const ed=e.target.closest('[data-edit]');if(ed)editRec(ed.dataset.edit)};
-$('#feesView').onclick=e=>{if(e.target.closest('#fProfit')){showProfit();return}const pay=e.target.closest('[data-pay]');if(pay){const [i,p]=pay.dataset.pay.split('|');markPaid(i,p);return}
+$('#feesView').onclick=e=>{if(e.target.closest('#fProfit')){showProfit();return}if(e.target.closest('#fMonth')){showFeeMonth();return}const pay=e.target.closest('[data-pay]');if(pay){const [i,p]=pay.dataset.pay.split('|');markPaid(i,p);return}
  const w=e.target.closest('.who');if(w)showDetail(w.dataset.id)};
 $('#btnSettings').onclick=showSettings;
 $('#btnLock').onclick=lock;

@@ -1,5 +1,5 @@
 // Offline cache for Student Directory. Bump VERSION when any app file changes.
-const VERSION = 'students-v1.9';
+const VERSION = 'students-v1.10';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
