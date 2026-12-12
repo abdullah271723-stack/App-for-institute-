@@ -9,8 +9,8 @@
 <link rel="apple-touch-icon" href="../icon-192.png">
 <title>Munawar Institute Portal</title>
 <style>
-/* Munawar Institute Portal, test version 0.1
-   Online app: logins (admin / teacher), classes, students, attendance. Data lives in Supabase; access rules are in setup.sql.
+/* Munawar Institute Portal, test version 0.2
+   Online app: logins (admin / teacher / student), classes, students, attendance, library (PDF, YouTube, questions). Data lives in Supabase; access rules are in setup.sql.
    Separate from the Student Directory app one folder up: no service worker, no shared storage. */
 :root{color-scheme:light dark;
  --bg:light-dark(#f6f4ef,#0e1416);--card:light-dark(#fff,#172024);--ink:light-dark(#14201f,#e9efee);
@@ -71,6 +71,22 @@ nav button i{font-style:normal;font-size:20px}nav button.on{color:var(--brand2)}
 .wrap h2{text-align:center;margin:0 0 4px}.wrap .sub{text-align:center;color:var(--mute);margin:0 0 20px}
 pre{white-space:pre-wrap;word-break:break-word;font-size:11px;max-height:180px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
 .steps li{margin-bottom:10px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 14px;text-align:left;min-height:96px;display:flex;flex-direction:column;justify-content:space-between}
+.tile b{font-size:17px}.tile span{color:var(--mute);font-size:13px}
+.ico{width:42px;height:42px;border-radius:12px;flex:none;display:grid;place-items:center;font-size:20px;background:light-dark(#e3eef1,#17333b)}
+.pill.new{background:var(--accent);color:#fff}
+.crumb{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}.crumb b{font-size:18px}
+.mini{min-height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-weight:600;font-size:14px}
+.arr{display:flex;flex-direction:column;gap:4px;flex:none}.arr button{width:34px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:13px;color:var(--mute)}
+#viewer{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
+#viewer header{position:static}
+#vbody{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px}
+#vbody canvas{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.pg{position:relative;margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}.pg canvas{margin:0!important;box-shadow:none!important}
+.vid{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.qtext{white-space:pre-wrap;font-size:17px;line-height:1.6;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.creds{font:14px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;user-select:all}
 .saving{font-size:13px;color:var(--mute);text-align:right;min-height:18px;margin:-4px 2px 6px}
 </style>
 </head>
@@ -111,6 +127,7 @@ const errText=e=>{const m=(e&&(e.message||e.error_description))||String(e);
 
 /* ---------- state ---------- */
 let me=null,classes=[],students=[],profiles=[],links=[],att=new Map(),day=today(),tab='att',open=null,filt='all',stuCls='';
+let subjects=[],chapters=[],items=[],lib={cls:'',sub:'',ch:''},myStu=null;
 
 /* ---------- start ---------- */
 async function boot(){
@@ -166,18 +183,21 @@ async function afterLogin(){
  const {data:{user}}=await sb.auth.getUser();if(!user){showLogin();return}
  const {data,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();
  if(error){showLogin(errText(error));return}
- if(!data||!data.active||(data.role!=='admin'&&data.role!=='teacher')){await sb.auth.signOut();showLogin(!data||data.active?'Your account is not active yet. Ask the admin.':'Your account has been turned off. Ask the admin.');return}
- me=data;tab='att';open=null;await load();draw();
+ if(!data||!data.active||!['admin','teacher','student'].includes(data.role)){await sb.auth.signOut();showLogin(!data||data.active?'Your account is not active yet. Ask the admin.':'Your account has been turned off. Ask the admin.');return}
+ me=data;tab='att';open=null;lib={cls:'',sub:'',ch:''};await load();
+ if(me.role==='student'){myStu=students.find(x=>x.user_id===me.id&&x.active)||null;if(!myStu){await sb.auth.signOut();me=null;showLogin('Your account is not active. Ask the institute.');return}}
+ draw();
 }
 async function logout(){await sb.auth.signOut();me=null;showLogin()}
 
 /* ---------- data (the database only returns what this login may see) ---------- */
 async function load(){
  const q=[sb.from('classes').select('*'),sb.from('students').select('*'),sb.from('teacher_classes').select('*'),sb.from('profiles').select('*'),
-  sb.from('attendance').select('*').eq('date',day)];
+  sb.from('attendance').select('*').eq('date',day),sb.from('subjects').select('*'),sb.from('chapters').select('*'),sb.from('items').select('*')];
  const r=await Promise.all(q);const bad=r.find(x=>x.error);if(bad){toast(errText(bad.error));return false}
  classes=r[0].data.sort(byName);students=r[1].data.sort(byName);links=r[2].data;profiles=r[3].data;
- att=new Map(r[4].data.map(a=>[a.student_id,a]));return true}
+ att=new Map(r[4].data.map(a=>[a.student_id,a]));const bySort=(a,b)=>a.sort-b.sort||a.created_at.localeCompare(b.created_at);
+ subjects=r[5].data.sort(bySort);chapters=r[6].data.sort(bySort);items=r[7].data.sort(bySort);return true}
 async function loadDay(){const {data,error}=await sb.from('attendance').select('*').eq('date',day);if(error){toast(errText(error));return}att=new Map(data.map(a=>[a.student_id,a]))}
 const isAdmin=()=>me&&me.role==='admin';
 const clsName=id=>(classes.find(c=>c.id===id)||{}).name||'No class';
@@ -188,16 +208,17 @@ const myClasses=()=>isAdmin()?classes:classes.filter(c=>links.some(l=>l.teacher_
 /* ---------- layout ---------- */
 function draw(){
  if(open){drawMark();return}
- const T={att:'Attendance',stu:'Students',tch:'Teachers'};
+ if(me.role==='student'){drawStu();return}
+ const T={att:'Attendance',stu:'Students',lib:'Library',tch:'Teachers'};
  $('#app').innerHTML=`<header><h1>${esc(isAdmin()?T[tab]:'My classes')}<small>${esc(me.name||me.login)} · ${isAdmin()?'Admin':'Teacher'}</small></h1><button class="hb" id="menu">Account</button></header>
- <main id="view"></main>${isAdmin()?`<nav>${[['att','✓','Attendance'],['stu','👥','Students'],['tch','🎓','Teachers']].map(([k,i,l])=>`<button data-tab="${k}" class="${k===tab?'on':''}"><i>${i}</i>${l}</button>`).join('')}</nav>`:''}`;
+ <main id="view"></main>${isAdmin()?`<nav>${[['att','✓','Attendance'],['stu','👥','Students'],['lib','📚','Library'],['tch','🎓','Teachers']].map(([k,i,l])=>`<button data-tab="${k}" class="${k===tab?'on':''}"><i>${i}</i>${l}</button>`).join('')}</nav>`:''}`;
  $('#menu').onclick=accountSheet;
- document.querySelectorAll('nav [data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;draw();scrollTo(0,0)});
- ({att:drawAtt,stu:drawStudents,tch:drawTeachers})[isAdmin()?tab:'att']();
+ document.querySelectorAll('nav [data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;lib.sub='';lib.ch='';draw();scrollTo(0,0)});
+ ({att:drawAtt,stu:drawStudents,lib:drawLib,tch:drawTeachers})[isAdmin()?tab:'att']();
 }
 
 function accountSheet(){
- $('#view').innerHTML=`<div class="card"><b style="font-size:18px">${esc(me.name)}</b><p class="hint">Login ID: ${esc(me.login)} · ${isAdmin()?'Admin':'Teacher'}</p>
+ $('#view').innerHTML=`<div class="card"><b style="font-size:18px">${esc(me.name)}</b><p class="hint">Login ID: ${esc(me.login)} · ${isAdmin()?'Admin':me.role==='student'?'Student':'Teacher'}</p>
  <label class="f" for="np">New password</label><input class="inp" id="np" type="password" autocomplete="new-password">
  <div class="err" id="er"></div><div class="acts"><button class="btn" id="bk">Back</button><button class="btn pri" id="sv">Change password</button></div></div>
  <button class="btn wide dan" id="lo">Log out</button>`;
@@ -220,7 +241,7 @@ function drawAtt(){
  <button class="btn wide" id="rf" style="margin-top:6px">↻ Refresh</button>`;
  $('#dt').onchange=async e=>{if(!e.target.value)return;day=e.target.value;await loadDay();drawAtt()};
  $('#rf').onclick=async()=>{await load();draw();toast('Up to date')};
- $('#view').onclick=e=>{const b=e.target.closest('[data-open]');if(b){open=b.dataset.open;filt='all';draw();scrollTo(0,0)}};
+ $('#view').onclick=e=>{const b=e.target.closest('[data-open]');if(b){open=b.dataset.open;filt='all';history.pushState({lv:1},'');draw();scrollTo(0,0)}};
 }
 
 /* ---------- attendance: marking one class (saves on every tap) ---------- */
@@ -239,7 +260,7 @@ function drawMark(){
   <div class="pa"><button class="p ${m==='p'?'on':''}" data-m="${s.id}|p" aria-label="Present">P</button><button class="a ${m==='a'?'on':''}" data-m="${s.id}|a" aria-label="Absent">A</button></div></div>`}).join('')
   :`<p class="hint" style="text-align:center;padding:20px">${st.length?'Everyone is marked. 🎉':'No students in this class yet.'}</p>`}
  <p class="hint">Tap P or A. Tap it again to clear (not marked), for example if someone comes late. Every tap is saved straight away.</p></main>`;
- $('#back').onclick=()=>{open=null;draw()};
+ $('#back').onclick=()=>history.back();
  $('#um').onclick=()=>{filt=filt==='un'?'all':'un';drawMark()};
  if($('#showall'))$('#showall').onclick=e=>{e.preventDefault();filt='all';drawMark()};
  if($('#allp'))$('#allp').onclick=async()=>{const todo=st.filter(s=>!att.has(s.id));for(const s of todo)setMark(s,c.id,'p',false);drawMark();await flush()};
@@ -269,13 +290,15 @@ function drawStudents(){
  const list=students.filter(s=>stuCls==='none'?!s.class_id:s.class_id===stuCls),noCls=students.some(s=>!s.class_id);
  $('#view').innerHTML=`<div class="chips">${classes.map(c=>`<button data-c="${c.id}" class="${c.id===stuCls?'on':''}">${esc(c.name)} (${stuIn(c.id).length})</button>`).join('')}
  ${noCls?`<button data-c="none" class="${stuCls==='none'?'on':''}">No class</button>`:''}<button data-c="new">+ Class</button></div>
- ${classes.length?`${stuCls!=='none'?`<div class="acts" style="margin:0 0 12px"><button class="btn pri" id="add">+ Add students</button><button class="btn" id="ren">Rename class</button></div>`:''}
- ${list.length?list.map(s=>`<button class="row" data-s="${s.id}">${av(s.name)}<div class="t"><b>${esc(s.name)}${s.active?'':'<i class="pill">Left</i>'}</b><span>${esc(clsName(s.class_id))}</span></div><span class="go">›</span></button>`).join('')
+ ${classes.length?`${stuCls!=='none'?`<div class="acts" style="margin:0 0 8px"><button class="btn pri" id="add">+ Add students</button><button class="btn" id="ren">Rename class</button></div>
+ ${(n=>n?`<button class="btn wide" id="mklog" style="margin-bottom:12px">🔑 Create logins for ${n} student${n>1?'s':''}</button>`:'')(list.filter(x=>x.active&&!x.user_id).length)}`:''}
+ ${list.length?list.map(s=>`<button class="row" data-s="${s.id}">${av(s.name)}<div class="t"><b>${esc(s.name)}${s.active?'':'<i class="pill">Left</i>'}</b><span>${s.user_id?'ID: '+esc(loginOf(s.user_id)):'No login yet'}</span></div><span class="go">›</span></button>`).join('')
   :'<p class="hint">No students in this class yet.</p>'}`:'<p class="hint">Start by adding a class, for example “10th” or “Evening batch”.</p><button class="btn pri wide" id="nc">+ Add class</button>'}`;
  $('#view').onclick=e=>{const c=e.target.closest('[data-c]');if(c){c.dataset.c==='new'?classForm():(stuCls=c.dataset.c,drawStudents());return}
   const s=e.target.closest('[data-s]');if(s)studentForm(students.find(x=>x.id===s.dataset.s))};
  if($('#nc'))$('#nc').onclick=()=>classForm();if($('#add'))$('#add').onclick=()=>addStudents();
  if($('#ren'))$('#ren').onclick=()=>classForm(classes.find(c=>c.id===stuCls));
+ if($('#mklog'))$('#mklog').onclick=()=>makeLogins(list.filter(x=>x.active&&!x.user_id));
 }
 function classForm(c){
  $('#view').innerHTML=`<div class="card"><b>${c?'Rename class':'New class'}</b><label class="f" for="cn">Class name</label><input class="inp" id="cn" value="${esc(c?.name||'')}" placeholder="e.g. 10th">
@@ -303,7 +326,10 @@ function addStudents(){
 function studentForm(s){
  $('#view').innerHTML=`<div class="card"><b>Edit student</b><label class="f" for="nm">Name</label><input class="inp" id="nm" value="${esc(s.name)}">
  <label class="f" for="cl">Class</label><select class="inp" id="cl"><option value="">No class</option>${classes.map(c=>`<option value="${c.id}" ${c.id===s.class_id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
- <label class="check"><input type="checkbox" id="lf" ${s.active?'':'checked'}> <span><b>Left</b> (closed). Will not show in attendance.</span></label>
+ <label class="check"><input type="checkbox" id="lf" ${s.active?'':'checked'}> <span><b>Left</b> (closed). Will not show in attendance and cannot log in.</span></label>
+ <div class="sec">Student login</div>${s.user_id?`<p class="hint" style="margin-top:0">Login ID: <b>${esc(loginOf(s.user_id))}</b></p>
+ <div style="display:flex;gap:8px"><input class="inp" id="spw" type="text" autocomplete="off" placeholder="New password"><button class="btn" id="spwb" style="flex:none">Set</button></div>
+ <button class="btn wide dan" id="rmlog" style="margin-top:8px">Remove login</button>`:`<p class="hint" style="margin-top:0">No login yet.</p><button class="btn wide" id="mk1">🔑 Create login</button>`}
  <div class="err" id="er"></div><div class="acts"><button class="btn" id="cx">Cancel</button><button class="btn pri" id="sv">Save</button></div>
  <button class="btn wide dan" id="del" style="margin-top:10px">Delete student</button></div>`;
  $('#cx').onclick=drawStudents;
@@ -311,10 +337,40 @@ function studentForm(s){
   const upd={name,class_id:$('#cl').value||null,active:!$('#lf').checked};$('#sv').disabled=true;
   const {error}=await sb.from('students').update(upd).eq('id',s.id);if(error){$('#sv').disabled=false;return $('#er').textContent=errText(error)}
   Object.assign(s,upd);students.sort(byName);toast('Saved');drawStudents()};
+ if($('#mk1'))$('#mk1').onclick=()=>makeLogins([s]);
+ if($('#spwb'))$('#spwb').onclick=async()=>{const pw=$('#spw').value.trim();if(pw.length<6)return $('#er').textContent='Password must be at least 6 characters.';
+  const {error}=await sb.rpc('admin_set_password',{uid:s.user_id,pass:pw});if(error)return $('#er').textContent=errText(error);
+  showCreds([{name:s.name,id:loginOf(s.user_id),pw}],'New password set')};
+ if($('#rmlog'))$('#rmlog').onclick=async()=>{if(!confirm(`Remove ${s.name}'s login? They will not be able to log in. You can create a new one later.`))return;
+  const {error}=await sb.rpc('admin_delete_login',{uid:s.user_id});if(error)return toast(errText(error));profiles=profiles.filter(p=>p.id!==s.user_id);s.user_id=null;toast('Login removed');studentForm(s)};
  $('#del').onclick=async()=>{if(!confirm(`Delete ${s.name} and all their attendance?`))return;
+  if(s.user_id){const {error}=await sb.rpc('admin_delete_login',{uid:s.user_id});if(error)return toast(errText(error))}
   const {error}=await sb.from('students').delete().eq('id',s.id);if(error)return toast(errText(error));
   students=students.filter(x=>x.id!==s.id);att.delete(s.id);toast('Deleted');drawStudents()};
 }
+
+/* ---------- admin: student logins (ID = firstname.class, e.g. ali.10) ---------- */
+const loginOf=uid=>(profiles.find(p=>p.id===uid)||{}).login||'';
+const slug=x=>(x||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g,'');
+function newPass(){const A='abcdefghjkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint32Array(6));return [...r].map(n=>A[n%A.length]).join('')}
+function loginFor(st,taken){const f=slug(st.name.split(/\s+/)[0])||'student',c=slug(clsName(st.class_id))||'class';
+ for(let i=1;i<999;i++){let id=(i===1?f:f+i)+'.'+c;id=id.slice(0,30);if(id.length<3)id=id+'xx';if(!taken.has(id)){taken.add(id);return id}}}
+async function makeLogins(list){if(!list.length)return;
+ $('#view').innerHTML=`<div class="card"><b>Creating logins…</b><p class="hint" id="prog">0 of ${list.length}</p></div>`;
+ const taken=new Set(profiles.map(p=>p.login)),done=[],failed=[];
+ for(const st of list){const id=loginFor(st,taken),pw=newPass();
+  const {data,error}=await sb.rpc('admin_create_login',{p_student:st.id,p_login:id,p_pass:pw});
+  if(error)failed.push(st.name+': '+errText(error));else{st.user_id=data;profiles.push({id:data,login:id,name:st.name,role:'student',active:true});done.push({name:st.name,id,pw})}
+  const pr=$('#prog');if(pr)pr.textContent=`${done.length+failed.length} of ${list.length}`}
+ showCreds(done,`Created ${done.length} login${done.length===1?'':'s'}`,failed)}
+function showCreds(list,title,failed=[]){
+ const txt=`Munawar Institute – student login\n${location.origin+location.pathname}\n\n`+list.map(x=>`${x.name}\nID: ${x.id}\nPassword: ${x.pw}`).join('\n\n');
+ $('#view').innerHTML=`<div class="card"><b>${esc(title)}</b><p class="hint">⚠️ Copy or send these now. Passwords are not shown again. If one is lost, set a new password from the student's page.</p>
+ ${list.length?`<div class="creds">${esc(txt)}</div><div class="acts"><button class="btn" id="cp">Copy all</button><a class="btn pri" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a></div>`:''}
+ ${failed.length?`<p class="err">Not created:<br>${failed.map(esc).join('<br>')}</p>`:''}
+ <button class="btn wide" id="dn" style="margin-top:10px">Done</button></div>`;
+ if($('#cp'))$('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast('Copied')}catch{toast('Press and hold the text to copy')}};
+ $('#dn').onclick=drawStudents}
 
 /* ---------- admin: teachers ---------- */
 const teachers=()=>profiles.filter(p=>p.role==='teacher').sort(byName);
@@ -352,6 +408,137 @@ function teacherForm(t){const mine=new Set(t?links.filter(l=>l.teacher_id===t.id
   links=links.filter(l=>l.teacher_id!==id).concat(want.map(c=>({teacher_id:id,class_id:c})));
   toast(t?'Saved':`Teacher added. Login ID: ${p.login}`);drawTeachers()};
 }
+
+/* ---------- library: class -> subject -> chapter -> items (PDF / video / questions). Only the admin edits. ---------- */
+const isNew=x=>Date.now()-new Date(x.created_at).getTime()<7*864e5;
+const subItems=sid=>{const ch=new Set(chapters.filter(c=>c.subject_id===sid).map(c=>c.id));return items.filter(i=>ch.has(i.chapter_id))};
+const KIND={pdf:['📄','PDF'],video:['🎥','Video'],text:['❓','Questions']};
+const mb=n=>(n/1048576).toFixed(n<1048576*10?1:0)+' MB';
+const ytId=u=>{try{const x=new URL((u||'').trim());let id='';if(/youtu\.be$/.test(x.hostname))id=x.pathname.slice(1).split('/')[0];else id=x.searchParams.get('v')||((x.pathname.match(/\/(embed|shorts|live|v)\/([\w-]{11})/)||[])[2])||'';return /^[\w-]{11}$/.test(id)?id:''}catch{return ''}};
+function deeper(k,v){lib[k]=v;history.pushState({lv:1},'');draw();scrollTo(0,0)}
+function drawStu(){
+ const c=classes.find(x=>x.id===myStu.class_id);lib.cls=myStu.class_id;
+ const sub=subjects.find(x=>x.id===lib.sub),ch=chapters.find(x=>x.id===lib.ch);
+ $('#app').innerHTML=`<header>${sub?'<button class="hb" id="up" aria-label="Back">‹</button>':''}<h1>${esc(ch?ch.name:sub?sub.name:'Library')}<small>${esc(me.name)}${c?' · '+esc(c.name):''}</small></h1><button class="hb" id="menu">Account</button></header><main id="view"></main>`;
+ $('#menu').onclick=accountSheet;if($('#up'))$('#up').onclick=()=>history.back();libView(false)}
+function drawLib(){
+ if(!classes.length){$('#view').innerHTML='<p class="hint">Add a class first in the Students tab.</p>';return}
+ if(!classes.some(c=>c.id===lib.cls))lib={cls:classes[0].id,sub:'',ch:''};libView(true)}
+function libView(admin){
+ const sub=subjects.find(x=>x.id===lib.sub&&x.class_id===lib.cls),ch=sub&&chapters.find(x=>x.id===lib.ch&&x.subject_id===sub.id);
+ if(!sub)lib.sub='';if(!ch)lib.ch='';const v=$('#view');
+ const arr=(t,id)=>admin?`<div class="arr"><button data-mv="${t}|${id}|-1" aria-label="Move up">▲</button><button data-mv="${t}|${id}|1" aria-label="Move down">▼</button></div>`:'';
+ if(ch){const its=items.filter(i=>i.chapter_id===ch.id);
+  v.innerHTML=`${admin?`<div class="crumb"><button class="mini" id="up">‹ ${esc(sub.name)}</button><b>${esc(ch.name)}</b></div>
+  <div class="acts" style="margin:0 0 12px"><button class="btn" data-add="pdf">📄 PDF</button><button class="btn" data-add="video">🎥 Video</button><button class="btn" data-add="text">❓ Questions</button></div>`:''}
+  ${its.length?its.map(i=>`<div class="row"><button class="t" data-it="${i.id}" style="display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;text-align:left"><div class="ico">${KIND[i.kind][0]}</div><div class="t"><b>${esc(i.title)}${isNew(i)?'<i class="pill new">New</i>':''}</b><span>${KIND[i.kind][1]}${i.kind==='pdf'&&i.file_size?' · '+mb(i.file_size):''}</span></div></button>
+   ${admin?`<button class="mini" data-ed="${i.id}">Edit</button>`:''}${arr('items',i.id)}</div>`).join(''):`<p class="hint" style="text-align:center;padding:20px">${admin?'Nothing here yet. Add a PDF, a video or questions.':'Nothing here yet.'}</p>`}
+  ${admin?`<button class="btn wide" id="ren" style="margin-top:8px">Rename or delete chapter</button>`:''}`}
+ else if(sub){const chs=chapters.filter(c=>c.subject_id===sub.id);
+  v.innerHTML=`${admin?`<div class="crumb"><button class="mini" id="up">‹ ${esc(clsName(lib.cls))}</button><b>${esc(sub.name)}</b></div><button class="btn pri wide" id="addch" style="margin-bottom:12px">+ Add chapter</button>`:''}
+  ${chs.length?chs.map(c=>{const its=items.filter(i=>i.chapter_id===c.id),nw=its.filter(isNew).length;
+   return `<div class="row"><button class="t" data-ch="${c.id}" style="display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;text-align:left"><div class="ico">📘</div><div class="t"><b>${esc(c.name)}${nw?`<i class="pill new">${nw} new</i>`:''}</b><span>${its.length} item${its.length===1?'':'s'}</span></div></button>${arr('chapters',c.id)}${admin?'':'<span class="go">›</span>'}</div>`}).join('')
+  :`<p class="hint" style="text-align:center;padding:20px">No chapters yet.</p>`}
+  ${admin?`<button class="btn wide" id="ren" style="margin-top:8px">Rename or delete subject</button>`:''}`}
+ else{const subs=subjects.filter(x=>x.class_id===lib.cls);
+  v.innerHTML=`${admin?`<div class="chips">${classes.map(c=>`<button data-lc="${c.id}" class="${c.id===lib.cls?'on':''}">${esc(c.name)}</button>`).join('')}</div><button class="btn pri wide" id="addsub" style="margin-bottom:12px">+ Add subject</button>`:''}
+  ${subs.length?(admin?subs.map(x=>{const n=subItems(x.id).length;return `<div class="row"><button class="t" data-sub="${x.id}" style="display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;text-align:left">${av(x.name)}<div class="t"><b>${esc(x.name)}</b><span>${chapters.filter(c=>c.subject_id===x.id).length} chapters · ${n} items</span></div></button>${arr('subjects',x.id)}</div>`}).join('')
+   :`<div class="tiles">${subs.map(x=>{const its=subItems(x.id),nw=its.filter(isNew).length;return `<button class="tile" data-sub="${x.id}"><div style="display:flex;justify-content:space-between;align-items:center">${av(x.name)}${nw?`<i class="pill new">${nw} new</i>`:''}</div><div><b>${esc(x.name)}</b><span style="display:block">${its.length} item${its.length===1?'':'s'}</span></div></button>`}).join('')}</div>`)
+  :`<p class="hint" style="text-align:center;padding:20px">${admin?'No subjects for this class yet. Add one, for example “Physics”.':'Nothing has been added for your class yet.'}</p>`}`}
+ v.onclick=async e=>{const t=e.target.closest('[data-lc],[data-sub],[data-ch],[data-it],[data-ed],[data-mv],[data-add]');if(!t)return;const d=t.dataset;
+  if(d.lc){lib={cls:d.lc,sub:'',ch:''};libView(true)}else if(d.sub)deeper('sub',d.sub);else if(d.ch)deeper('ch',d.ch);
+  else if(d.it)openItem(items.find(i=>i.id===d.it));else if(d.ed)itemForm(null,items.find(i=>i.id===d.ed));else if(d.add)itemForm(d.add);
+  else if(d.mv){const [tb,id,dir]=d.mv.split('|');await move(tb,id,+dir)}};
+ if($('#up'))$('#up').onclick=()=>history.back();
+ if($('#addsub'))$('#addsub').onclick=()=>nameForm('subjects',null);if($('#addch'))$('#addch').onclick=()=>nameForm('chapters',null);
+ if($('#ren'))$('#ren').onclick=()=>ch?nameForm('chapters',ch):nameForm('subjects',sub);
+}
+const tblList=tb=>({subjects,chapters,items})[tb];
+function siblings(tb,row){return tb==='subjects'?subjects.filter(x=>x.class_id===row.class_id):tb==='chapters'?chapters.filter(x=>x.subject_id===row.subject_id):items.filter(x=>x.chapter_id===row.chapter_id)}
+async function move(tb,id,dir){const row=tblList(tb).find(x=>x.id===id),sib=siblings(tb,row),i=sib.indexOf(row),j=i+dir;if(j<0||j>=sib.length)return;
+ [sib[i],sib[j]]=[sib[j],sib[i]];const ch=sib.map((x,k)=>[x,k]).filter(([x,k])=>x.sort!==k);
+ for(const [x,k] of ch){const {error}=await sb.from(tb).update({sort:k}).eq('id',x.id);if(error)return toast(errText(error));x.sort=k}
+ tblList(tb).sort((a,b)=>a.sort-b.sort||a.created_at.localeCompare(b.created_at));libView(true)}
+const nextSort=(tb,parent)=>{const sib=tb==='subjects'?subjects.filter(x=>x.class_id===parent):tb==='chapters'?chapters.filter(x=>x.subject_id===parent):items.filter(x=>x.chapter_id===parent);return sib.reduce((m,x)=>Math.max(m,x.sort+1),0)};
+async function removeFiles(list){const paths=list.filter(i=>i.file_path).map(i=>i.file_path);if(paths.length){const {error}=await sb.storage.from('library').remove(paths);if(error)toast('Some files could not be removed: '+errText(error))}}
+function nameForm(tb,row){const what=tb==='subjects'?'subject':'chapter';
+ $('#view').innerHTML=`<div class="card"><b>${row?'Rename '+what:'New '+what}</b><label class="f" for="nm">Name</label><input class="inp" id="nm" value="${esc(row?.name||'')}" placeholder="${tb==='subjects'?'e.g. Physics':'e.g. Chapter 3: Motion'}">
+ <div class="err" id="er"></div><div class="acts"><button class="btn" id="cx">Cancel</button><button class="btn pri" id="sv">Save</button></div>
+ ${row?`<button class="btn wide dan" id="del" style="margin-top:10px">Delete ${what}</button><p class="hint">Deleting removes everything inside it, including PDFs.</p>`:''}</div>`;
+ $('#cx').onclick=()=>libView(true);$('#nm').focus();
+ $('#sv').onclick=async()=>{const name=$('#nm').value.trim();if(!name)return $('#er').textContent='Enter a name.';$('#sv').disabled=true;
+  const rec=row?{name}:tb==='subjects'?{name,class_id:lib.cls,sort:nextSort(tb,lib.cls)}:{name,subject_id:lib.sub,sort:nextSort(tb,lib.sub)};
+  const {data,error}=row?await sb.from(tb).update({name}).eq('id',row.id).select().single():await sb.from(tb).insert(rec).select().single();
+  if(error){$('#sv').disabled=false;return $('#er').textContent=errText(error)}
+  if(row)Object.assign(row,data);else tblList(tb).push(data);toast('Saved');if(!row)deeper(tb==='subjects'?'sub':'ch',data.id);else libView(true)};
+ if($('#del'))$('#del').onclick=async()=>{if(!confirm(`Delete “${row.name}” and everything inside it?`))return;
+  const inside=tb==='subjects'?subItems(row.id):items.filter(i=>i.chapter_id===row.id);await removeFiles(inside);
+  const {error}=await sb.from(tb).delete().eq('id',row.id);if(error)return toast(errText(error));
+  if(tb==='subjects'){const cs=new Set(chapters.filter(c=>c.subject_id===row.id).map(c=>c.id));chapters=chapters.filter(c=>!cs.has(c.id));subjects=subjects.filter(x=>x.id!==row.id)}else chapters=chapters.filter(x=>x.id!==row.id);
+  const gone=new Set(inside.map(i=>i.id));items=items.filter(i=>!gone.has(i.id));toast('Deleted');history.back()};
+}
+function itemForm(kind,it){kind=it?it.kind:kind;const L={pdf:'PDF',video:'video',text:'important questions'}[kind];
+ $('#view').innerHTML=`<div class="card"><b>${it?'Edit '+L:'Add '+L}</b>
+ <label class="f" for="tt">Title</label><input class="inp" id="tt" value="${esc(it?.title||'')}" placeholder="${kind==='video'?'e.g. Motion – part 1':kind==='text'?'e.g. Important questions':'e.g. Chapter 3 notes'}">
+ ${kind==='pdf'?`<label class="f" for="fl">${it?'Replace the PDF (optional)':'PDF file'}</label><input class="inp" id="fl" type="file" accept="application/pdf"><p class="hint">Tip: keep files under 2 MB (ilovepdf.com → Compress PDF). Largest allowed: 25 MB.</p>`:''}
+ ${kind==='video'?`<label class="f" for="ul">YouTube link</label><input class="inp" id="ul" inputmode="url" value="${esc(it?.url||'')}" placeholder="https://youtu.be/…"><p class="hint">Upload the video to YouTube as <b>Unlisted</b>, tap Share → Copy link, and paste it here.</p>`:''}
+ ${kind==='text'?`<label class="f" for="bd">Questions</label><textarea class="inp" id="bd" style="min-height:260px" placeholder="1. …&#10;2. …">${esc(it?.body||'')}</textarea>`:''}
+ <div class="err" id="er"></div><div class="acts"><button class="btn" id="cx">Cancel</button><button class="btn pri" id="sv">Save</button></div>
+ ${it?`<button class="btn wide dan" id="del" style="margin-top:10px">Delete</button>`:''}</div>`;
+ $('#cx').onclick=()=>libView(true);
+ if(kind==='pdf')$('#fl').onchange=e=>{const f=e.target.files[0];if(f&&!$('#tt').value.trim())$('#tt').value=f.name.replace(/\.pdf$/i,'').replace(/[_-]+/g,' ')};
+ $('#sv').onclick=async()=>{const er=$('#er'),title=$('#tt').value.trim(),fail=m=>{er.textContent=m;$('#sv').disabled=false;$('#sv').textContent='Save'};
+  if(!title)return er.textContent='Enter a title.';const rec={title};
+  if(kind==='video'){const u=$('#ul').value.trim();if(!ytId(u))return er.textContent='That does not look like a YouTube link.';rec.url=u}
+  if(kind==='text'){const b=$('#bd').value.trim();if(!b)return er.textContent='Type the questions.';rec.body=b}
+  $('#sv').disabled=true;let oldPath=null;
+  if(kind==='pdf'){const f=$('#fl').files[0];if(!f&&!it)return fail('Choose a PDF file.');
+   if(f){if(f.type&&f.type!=='application/pdf')return fail('Please choose a PDF file.');if(f.size>25*1048576)return fail('This file is '+mb(f.size)+'. The largest allowed is 25 MB. Please compress it first.');
+    $('#sv').textContent='Uploading '+mb(f.size)+'…';const path=`${lib.cls}/${crypto.randomUUID()}.pdf`;
+    const {error}=await sb.storage.from('library').upload(path,f,{contentType:'application/pdf'});if(error)return fail('Upload failed: '+errText(error));
+    rec.file_path=path;rec.file_size=f.size;if(it)oldPath=it.file_path;if(f.size>2*1048576)toast('Uploaded. This file is '+mb(f.size)+'; smaller files load faster for students.')}}
+  const {data,error}=it?await sb.from('items').update(rec).eq('id',it.id).select().single():await sb.from('items').insert({...rec,kind,chapter_id:lib.ch,sort:nextSort('items',lib.ch)}).select().single();
+  if(error){if(rec.file_path)await sb.storage.from('library').remove([rec.file_path]);return fail(errText(error))}
+  if(oldPath)await sb.storage.from('library').remove([oldPath]);
+  if(it)Object.assign(it,data);else items.push(data);toast('Saved');libView(true)};
+ if($('#del'))$('#del').onclick=async()=>{if(!confirm(`Delete “${it.title}”?`))return;await removeFiles([it]);
+  const {error}=await sb.from('items').delete().eq('id',it.id);if(error)return toast(errText(error));items=items.filter(x=>x.id!==it.id);toast('Deleted');libView(true)};
+}
+
+/* ---------- viewer: PDFs are drawn with PDF.js (works on all phones) and kept on the phone after the first open ---------- */
+const fileDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('munawar-portal-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('pdf');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+async function idbGet(k){try{const db=await fileDB();return await new Promise(res=>{const q=db.transaction('pdf').objectStore('pdf').get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}catch{return null}}
+async function idbPut(k,v){try{const db=await fileDB();await new Promise(res=>{const t=db.transaction('pdf','readwrite');t.objectStore('pdf').put(v,k);t.oncomplete=res;t.onerror=res})}catch{}}
+let pdfDoc=null,pdfjsLib=null;
+function openItem(it){if(!it)return;history.pushState({v:1},'');
+ const el=document.createElement('div');el.id='viewer';
+ el.innerHTML=`<header><button class="hb" id="vback">‹ Back</button><h1>${esc(it.title)}<small>${KIND[it.kind][1]}</small></h1></header><div id="vbody"><p class="hint" style="text-align:center;padding:40px">Loading…</p></div>`;
+ document.body.appendChild(el);document.body.style.overflow='hidden';$('#vback').onclick=()=>history.back();const b=$('#vbody');
+ if(it.kind==='video'){const id=ytId(it.url);b.innerHTML=id?`<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1" title="${esc(it.title)}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><p class="hint">Turn your phone sideways or tap ⛶ for full screen.</p>`:'<p class="err">This video link is not valid.</p>'}
+ else if(it.kind==='text')b.innerHTML=`<div class="qtext">${esc(it.body)}</div>`;
+ else showPdf(it,b)}
+function closeViewer(){$('#viewer')?.remove();document.body.style.overflow='';if(pdfDoc){pdfDoc.destroy();pdfDoc=null}}
+async function showPdf(it,b){
+ try{let buf=await idbGet(it.file_path);
+  if(!buf){b.innerHTML=`<p class="hint" style="text-align:center;padding:40px">Downloading${it.file_size?' '+mb(it.file_size):''}…<br>Next time it opens without internet data.</p>`;
+   const {data,error}=await sb.storage.from('library').createSignedUrl(it.file_path,600);if(error)throw error;
+   const r=await fetch(data.signedUrl);if(!r.ok)throw new Error('Download failed ('+r.status+')');buf=await r.arrayBuffer();await idbPut(it.file_path,buf.slice(0))}
+  if(!$('#viewer'))return;
+  if(!pdfjsLib){pdfjsLib=await import('./pdfjs/pdf.min.mjs');pdfjsLib.GlobalWorkerOptions.workerSrc=new URL('pdfjs/pdf.worker.min.mjs',location.href).href}
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;if(!$('#viewer')){doc.destroy();return}pdfDoc=doc;
+  const W=Math.min(b.clientWidth-20,900),p1=await doc.getPage(1),r1=p1.getViewport({scale:1}),H=Math.round(W*r1.height/r1.width);
+  b.innerHTML=`<p class="hint" style="text-align:center;margin-top:0">${doc.numPages} page${doc.numPages>1?'s':''} · pinch to zoom</p>`;
+  for(let n=1;n<=doc.numPages;n++){const d=document.createElement('div');d.className='pg';d.dataset.n=n;d.style.width=W+'px';d.style.height=H+'px';b.appendChild(d)}
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!e.target.dataset.done){e.target.dataset.done=1;drawPage(doc,e.target,W)}}),{root:b,rootMargin:'1200px 0px'});
+  b.querySelectorAll('.pg').forEach(x=>io.observe(x))}
+ catch(e){if($('#viewer'))b.innerHTML=`<p class="err" style="text-align:center;padding:30px">Could not open this PDF. ${esc(errText(e))}</p>`}}
+async function drawPage(doc,el,W){try{const page=await doc.getPage(+el.dataset.n),v1=page.getViewport({scale:1}),dpr=Math.min(devicePixelRatio||1,2.5),vp=page.getViewport({scale:W/v1.width*dpr});
+ const c=document.createElement('canvas');c.width=Math.floor(vp.width);c.height=Math.floor(vp.height);el.style.height=Math.round(vp.height/dpr)+'px';el.appendChild(c);
+ await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}catch{}}
+
+/* phone back button: close the viewer, then go up one level */
+addEventListener('popstate',()=>{if($('#viewer')){closeViewer();return}if(!me)return;
+ if(open){open=null;draw();return}if(lib.ch){lib.ch='';draw();return}if(lib.sub){lib.sub='';draw();return}});
 
 /* refresh when coming back to the app, so the admin sees teachers' marks */
 document.addEventListener('visibilitychange',async()=>{if(document.hidden||!me||pending||!(open||$('#dt')))return;await load();if(open){const y=scrollY;drawMark();scrollTo(0,y)}else if($('#dt'))draw()});
