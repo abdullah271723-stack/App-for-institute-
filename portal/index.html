@@ -167,7 +167,7 @@ function showFirstAdmin(){
 }
 
 function showLogin(msg){
- $('#app').innerHTML=`<div class="wrap"><img class="logo" src="../icon-192.png" alt=""><h2>Munawar Institute</h2><p class="sub">Staff login</p>
+ $('#app').innerHTML=`<div class="wrap"><img class="logo" src="../icon-192.png" alt=""><h2>Munawar Institute</h2><p class="sub">Log in with the ID and password from the institute</p>
  <label class="f" for="id">Login ID</label><input class="inp" id="id" autocapitalize="none" autocomplete="username">
  <label class="f" for="pw">Password</label><input class="inp" id="pw" type="password" autocomplete="current-password">
  <div class="err" id="er">${esc(msg||'')}</div><button class="btn pri wide" id="go">Log in</button>
@@ -413,7 +413,7 @@ function teacherForm(t){const mine=new Set(t?links.filter(l=>l.teacher_id===t.id
 const isNew=x=>Date.now()-new Date(x.created_at).getTime()<7*864e5;
 const subItems=sid=>{const ch=new Set(chapters.filter(c=>c.subject_id===sid).map(c=>c.id));return items.filter(i=>ch.has(i.chapter_id))};
 const KIND={pdf:['📄','PDF'],video:['🎥','Video'],text:['❓','Questions']};
-const mb=n=>(n/1048576).toFixed(n<1048576*10?1:0)+' MB';
+const mb=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(n<1048576*10?1:0)+' MB';
 const ytId=u=>{try{const x=new URL((u||'').trim());let id='';if(/youtu\.be$/.test(x.hostname))id=x.pathname.slice(1).split('/')[0];else id=x.searchParams.get('v')||((x.pathname.match(/\/(embed|shorts|live|v)\/([\w-]{11})/)||[])[2])||'';return /^[\w-]{11}$/.test(id)?id:''}catch{return ''}};
 function deeper(k,v){lib[k]=v;history.pushState({lv:1},'');draw();scrollTo(0,0)}
 function drawStu(){
@@ -430,7 +430,7 @@ function libView(admin){
  const arr=(t,id)=>admin?`<div class="arr"><button data-mv="${t}|${id}|-1" aria-label="Move up">▲</button><button data-mv="${t}|${id}|1" aria-label="Move down">▼</button></div>`:'';
  if(ch){const its=items.filter(i=>i.chapter_id===ch.id);
   v.innerHTML=`${admin?`<div class="crumb"><button class="mini" id="up">‹ ${esc(sub.name)}</button><b>${esc(ch.name)}</b></div>
-  <div class="acts" style="margin:0 0 12px"><button class="btn" data-add="pdf">📄 PDF</button><button class="btn" data-add="video">🎥 Video</button><button class="btn" data-add="text">❓ Questions</button></div>`:''}
+  <div class="acts" style="margin:0 0 12px"><button class="btn" data-add="pdf" style="padding:0 6px;font-size:14px">+ 📄 PDF</button><button class="btn" data-add="video" style="padding:0 6px;font-size:14px">+ 🎥 Video</button><button class="btn" data-add="text" style="padding:0 6px;font-size:14px">+ ❓ Q&amp;A</button></div>`:''}
   ${its.length?its.map(i=>`<div class="row"><button class="t" data-it="${i.id}" style="display:flex;align-items:center;gap:12px;border:0;background:none;padding:0;text-align:left"><div class="ico">${KIND[i.kind][0]}</div><div class="t"><b>${esc(i.title)}${isNew(i)?'<i class="pill new">New</i>':''}</b><span>${KIND[i.kind][1]}${i.kind==='pdf'&&i.file_size?' · '+mb(i.file_size):''}</span></div></button>
    ${admin?`<button class="mini" data-ed="${i.id}">Edit</button>`:''}${arr('items',i.id)}</div>`).join(''):`<p class="hint" style="text-align:center;padding:20px">${admin?'Nothing here yet. Add a PDF, a video or questions.':'Nothing here yet.'}</p>`}
   ${admin?`<button class="btn wide" id="ren" style="margin-top:8px">Rename or delete chapter</button>`:''}`}
