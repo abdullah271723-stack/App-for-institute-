@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f4c5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<title>Munawar Institute Portal</title>
+<style>
+/* Munawar Institute Portal, test version 0.1
+   Online app: logins (admin / teacher), classes, students, attendance. Data lives in Supabase; access rules are in setup.sql.
+   Separate from the Student Directory app one folder up: no service worker, no shared storage. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f6f4ef,#0e1416);--card:light-dark(#fff,#172024);--ink:light-dark(#14201f,#e9efee);
+ --mute:light-dark(#5d6b6a,#9aaaa8);--line:light-dark(#e2ded5,#26343a);
+ --brand:#0f4c5c;--brand2:light-dark(#0f4c5c,#6fb3c2);--accent:#e36414;--ok:#2a9d6f;--bad:#c0392b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.hide{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;padding:max(14px,env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:10px}
+header h1{flex:1;margin:0;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header small{display:block;font-size:13px;font-weight:400;opacity:.8}
+.hb{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:22px;min-height:40px;padding:0 14px;font-weight:600}
+main{max-width:720px;margin:0 auto;padding:14px 14px calc(96px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.dan{color:var(--bad)}
+.btn.wide{width:100%}
+.btn:disabled{opacity:.5}
+label.f{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+.inp{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:10px 12px}
+textarea.inp{min-height:120px}
+.hint{color:var(--mute);font-size:14px;margin:8px 0}
+.err{color:var(--bad);font-size:14px;min-height:20px;margin:8px 0}
+.sec{font-size:13px;color:var(--mute);margin:18px 2px 8px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.acts{display:flex;gap:10px;margin-top:16px}.acts .btn{flex:1}
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px;width:100%;text-align:left}
+.row .t{flex:1;min-width:0}.row b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row span{display:block;color:var(--mute);font-size:14px}
+.av{width:42px;height:42px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:700}
+.go{color:var(--mute);font-size:22px}
+.pill{display:inline-block;font-size:12px;font-weight:700;border-radius:8px;padding:1px 8px;margin-left:6px;vertical-align:1px;background:var(--line);color:var(--mute)}
+.pill.ok{background:light-dark(#e3f4ec,#123425);color:var(--ok)}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.sum>*{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left}
+.sum small{display:block;color:var(--mute);font-size:12px}.sum b{display:block;font-size:22px}
+.sum .g b{color:var(--ok)}.sum .r b{color:var(--bad)}
+.sum button.um{border:2px solid var(--brand2)}.sum button.um small{color:var(--brand2);font-weight:700}
+.sum button.on{background:var(--brand);border-color:var(--brand);color:#fff}.sum button.on small{color:#fff}
+.pa{display:flex;gap:6px;flex:none}
+.pa button{width:52px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:16px;color:var(--mute)}
+.pa button.p.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.pa button.a.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.chips{display:flex;gap:8px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
+.chips button{flex:none;min-height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;color:var(--mute)}
+.chips button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.check{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.check:last-child{border:0}.check input{width:22px;height:22px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;min-height:62px;font-size:13px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav button i{font-style:normal;font-size:20px}nav button.on{color:var(--brand2)}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14201f;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:90vw;text-align:center}
+.wrap{max-width:420px;margin:0 auto;padding:max(40px,env(safe-area-inset-top)) 20px 40px}
+.logo{width:72px;height:72px;border-radius:18px;display:block;margin:0 auto 12px}
+.wrap h2{text-align:center;margin:0 0 4px}.wrap .sub{text-align:center;color:var(--mute);margin:0 0 20px}
+pre{white-space:pre-wrap;word-break:break-word;font-size:11px;max-height:180px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.steps li{margin-bottom:10px}
+.saving{font-size:13px;color:var(--mute);text-align:right;min-height:18px;margin:-4px 2px 6px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="hide"></div>
+<script src="supabase.js"></script>
+<script>
+{
+const URL_='https://wpvrlnrngceysbnoezdt.supabase.co',KEY='sb_publishable_9ZOqxXA-qI0ZXu_AGRFu6w_6xqjqfXA';
+const PROJECT_SQL='https://supabase.com/dashboard/project/wpvrlnrngceysbnoezdt/sql/new';
+const DOMAIN='portal.munawar.app'; // login IDs become ID@this, never a real mailbox (email confirmation is off)
+const sb=supabase.createClient(URL_,KEY,{auth:{storageKey:'munawar-portal-auth'}});
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const nice=s=>{const [y,m,d]=s.split('-').map(Number);return d+' '+MON[m-1]+' '+y};
+const COLORS=['#0f4c5c','#e36414','#5f0f40','#2a9d6f','#9a031e','#3a5a40','#6a4c93','#1d6fa3'];
+const colorFor=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
+const initials=n=>n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+const av=n=>`<div class="av" style="background:${colorFor(n||'')}">${esc(initials(n||''))}</div>`;
+const byName=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true});
+const cleanId=s=>s.trim().toLowerCase();
+const okId=s=>/^[a-z0-9][a-z0-9._-]{2,29}$/.test(s);
+const emailOf=id=>id+'@'+DOMAIN;
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.remove('hide');clearTimeout(tt);tt=setTimeout(()=>t.classList.add('hide'),2600)}
+const errText=e=>{const m=(e&&(e.message||e.error_description))||String(e);
+ if(/Invalid login credentials/i.test(m))return 'Wrong ID or password.';
+ if(/already registered|already exists/i.test(m))return 'That ID is already used. Choose another.';
+ if(/Failed to fetch|NetworkError|network/i.test(m))return 'No internet connection. Try again.';
+ if(/rate limit/i.test(m))return 'Too many tries. Wait a few minutes and try again.';
+ return m};
+
+/* ---------- state ---------- */
+let me=null,classes=[],students=[],profiles=[],links=[],att=new Map(),day=today(),tab='att',open=null,filt='all',stuCls='';
+
+/* ---------- start ---------- */
+async function boot(){
+ const {data:{session}}=await sb.auth.getSession();
+ if(session){await afterLogin();return}
+ const {data,error}=await sb.rpc('has_admin');
+ if(error){showSetup(error);return}
+ data?showLogin():showFirstAdmin();
+}
+
+async function showSetup(err){
+ let sql='';try{sql=await (await fetch('setup.sql',{cache:'no-store'})).text()}catch{}
+ $('#app').innerHTML=`<div class="wrap"><img class="logo" src="../icon-192.png" alt=""><h2>One-time setup</h2><p class="sub">The database is not ready yet. This takes 1 minute.</p>
+ <ol class="steps"><li>Tap <b>Copy setup code</b>.</li><li>Open the <a href="${PROJECT_SQL}" target="_blank" rel="noopener">Supabase SQL Editor</a>.</li><li>Paste the code there and tap <b>Run</b>. It should say “Setup complete”.</li><li>Come back here and tap <b>Check again</b>.</li></ol>
+ <button class="btn pri wide" id="cp">Copy setup code</button><pre id="sql">${esc(sql||'Could not load the setup code. Check your internet.')}</pre>
+ <button class="btn wide" id="again">Check again</button><p class="hint">${esc(errText(err))}</p></div>`;
+ $('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(sql);toast('Copied. Now paste it in the SQL Editor.')}catch{const r=document.createRange();r.selectNodeContents($('#sql'));getSelection().removeAllRanges();getSelection().addRange(r);toast('Press and hold to copy the selected code')}};
+ $('#again').onclick=boot;
+}
+
+function showFirstAdmin(){
+ $('#app').innerHTML=`<div class="wrap"><img class="logo" src="../icon-192.png" alt=""><h2>Create the admin account</h2><p class="sub">This is your own login. You will have full access and can add teachers.</p>
+ <label class="f" for="nm">Your name</label><input class="inp" id="nm" autocomplete="name">
+ <label class="f" for="id">Login ID</label><input class="inp" id="id" autocapitalize="none" autocomplete="username" placeholder="e.g. hakim">
+ <p class="hint">3–30 letters or numbers, no spaces.</p>
+ <label class="f" for="pw">Password</label><input class="inp" id="pw" type="password" autocomplete="new-password">
+ <label class="f" for="pw2">Password again</label><input class="inp" id="pw2" type="password" autocomplete="new-password">
+ <div class="err" id="er"></div><button class="btn pri wide" id="go">Create admin account</button></div>`;
+ $('#go').onclick=async()=>{const name=$('#nm').value.trim(),id=cleanId($('#id').value),pw=$('#pw').value;
+  if(!name)return $('#er').textContent='Please enter your name.';
+  if(!okId(id))return $('#er').textContent='Login ID: 3–30 letters or numbers, no spaces.';
+  if(pw.length<6)return $('#er').textContent='Password must be at least 6 characters.';
+  if(pw!==$('#pw2').value)return $('#er').textContent='The two passwords are different.';
+  $('#go').disabled=true;const {error}=await sb.auth.signUp({email:emailOf(id),password:pw,options:{data:{login:id,name}}});
+  if(error){$('#er').textContent=errText(error);$('#go').disabled=false;return}
+  await afterLogin()};
+}
+
+function showLogin(msg){
+ $('#app').innerHTML=`<div class="wrap"><img class="logo" src="../icon-192.png" alt=""><h2>Munawar Institute</h2><p class="sub">Staff login</p>
+ <label class="f" for="id">Login ID</label><input class="inp" id="id" autocapitalize="none" autocomplete="username">
+ <label class="f" for="pw">Password</label><input class="inp" id="pw" type="password" autocomplete="current-password">
+ <div class="err" id="er">${esc(msg||'')}</div><button class="btn pri wide" id="go">Log in</button>
+ <p class="hint" style="text-align:center">Forgot your password? Ask the admin to set a new one.</p></div>`;
+ const go=async()=>{const id=cleanId($('#id').value),pw=$('#pw').value;if(!id||!pw)return $('#er').textContent='Enter your ID and password.';
+  $('#go').disabled=true;$('#er').textContent='';const {error}=await sb.auth.signInWithPassword({email:emailOf(id),password:pw});
+  if(error){$('#er').textContent=errText(error);$('#go').disabled=false;return}await afterLogin()};
+ $('#go').onclick=go;$('#pw').onkeydown=e=>{if(e.key==='Enter')go()};
+}
+
+async function afterLogin(){
+ $('#app').innerHTML='<p class="hint" style="text-align:center;padding:60px">Loading…</p>';
+ const {data:{user}}=await sb.auth.getUser();if(!user){showLogin();return}
+ const {data,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();
+ if(error){showLogin(errText(error));return}
+ if(!data||!data.active||(data.role!=='admin'&&data.role!=='teacher')){await sb.auth.signOut();showLogin(!data||data.active?'Your account is not active yet. Ask the admin.':'Your account has been turned off. Ask the admin.');return}
+ me=data;tab='att';open=null;await load();draw();
+}
+async function logout(){await sb.auth.signOut();me=null;showLogin()}
+
+/* ---------- data (the database only returns what this login may see) ---------- */
+async function load(){
+ const q=[sb.from('classes').select('*'),sb.from('students').select('*'),sb.from('teacher_classes').select('*'),sb.from('profiles').select('*'),
+  sb.from('attendance').select('*').eq('date',day)];
+ const r=await Promise.all(q);const bad=r.find(x=>x.error);if(bad){toast(errText(bad.error));return false}
+ classes=r[0].data.sort(byName);students=r[1].data.sort(byName);links=r[2].data;profiles=r[3].data;
+ att=new Map(r[4].data.map(a=>[a.student_id,a]));return true}
+async function loadDay(){const {data,error}=await sb.from('attendance').select('*').eq('date',day);if(error){toast(errText(error));return}att=new Map(data.map(a=>[a.student_id,a]))}
+const isAdmin=()=>me&&me.role==='admin';
+const clsName=id=>(classes.find(c=>c.id===id)||{}).name||'No class';
+const stuIn=cid=>students.filter(s=>s.class_id===cid&&s.active);
+const nameOf=id=>(profiles.find(p=>p.id===id)||{}).name||'';
+const myClasses=()=>isAdmin()?classes:classes.filter(c=>links.some(l=>l.teacher_id===me.id&&l.class_id===c.id));
+
+/* ---------- layout ---------- */
+function draw(){
+ if(open){drawMark();return}
+ const T={att:'Attendance',stu:'Students',tch:'Teachers'};
+ $('#app').innerHTML=`<header><h1>${esc(isAdmin()?T[tab]:'My classes')}<small>${esc(me.name||me.login)} · ${isAdmin()?'Admin':'Teacher'}</small></h1><button class="hb" id="menu">Account</button></header>
+ <main id="view"></main>${isAdmin()?`<nav>${[['att','✓','Attendance'],['stu','👥','Students'],['tch','🎓','Teachers']].map(([k,i,l])=>`<button data-tab="${k}" class="${k===tab?'on':''}"><i>${i}</i>${l}</button>`).join('')}</nav>`:''}`;
+ $('#menu').onclick=accountSheet;
+ document.querySelectorAll('nav [data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;draw();scrollTo(0,0)});
+ ({att:drawAtt,stu:drawStudents,tch:drawTeachers})[isAdmin()?tab:'att']();
+}
+
+function accountSheet(){
+ $('#view').innerHTML=`<div class="card"><b style="font-size:18px">${esc(me.name)}</b><p class="hint">Login ID: ${esc(me.login)} · ${isAdmin()?'Admin':'Teacher'}</p>
+ <label class="f" for="np">New password</label><input class="inp" id="np" type="password" autocomplete="new-password">
+ <div class="err" id="er"></div><div class="acts"><button class="btn" id="bk">Back</button><button class="btn pri" id="sv">Change password</button></div></div>
+ <button class="btn wide dan" id="lo">Log out</button>`;
+ $('#bk').onclick=draw;$('#lo').onclick=logout;
+ $('#sv').onclick=async()=>{const p=$('#np').value;if(p.length<6)return $('#er').textContent='At least 6 characters.';
+  $('#sv').disabled=true;const {error}=await sb.auth.updateUser({password:p});$('#sv').disabled=false;
+  if(error)return $('#er').textContent=errText(error);toast('Password changed');draw()};
+}
+
+/* ---------- attendance: list of classes for a day ---------- */
+function drawAtt(){
+ const cl=myClasses();
+ $('#view').innerHTML=`<label class="f" for="dt" style="margin-top:0">Date</label><input class="inp" id="dt" type="date" value="${day}" max="${today()}">
+ <div class="sec">${day===today()?'Today':nice(day)}</div>
+ ${cl.length?cl.map(c=>{const st=stuIn(c.id),m=st.filter(s=>att.has(s.id)),p=m.filter(s=>att.get(s.id).status==='p').length,a=m.length-p;
+  const done=st.length&&m.length===st.length,by=[...new Set(m.map(s=>att.get(s.id).marked_by))].map(nameOf).filter(Boolean);
+  return `<button class="row" data-open="${c.id}">${av(c.name)}<div class="t"><b>${esc(c.name)}${done?'<i class="pill ok">Done</i>':m.length?'<i class="pill">In progress</i>':''}</b>
+  <span>${st.length?`${p} present · ${a} absent · ${st.length-m.length} not marked`:'No students yet'}</span>${isAdmin()&&by.length?`<span>Marked by ${esc(by.join(', '))}</span>`:''}</div><span class="go">›</span></button>`}).join('')
+ :`<p class="hint">${isAdmin()?'No classes yet. Add them in the Students tab.':'No classes are given to you yet. Ask the admin.'}</p>`}
+ <button class="btn wide" id="rf" style="margin-top:6px">↻ Refresh</button>`;
+ $('#dt').onchange=async e=>{if(!e.target.value)return;day=e.target.value;await loadDay();drawAtt()};
+ $('#rf').onclick=async()=>{await load();draw();toast('Up to date')};
+ $('#view').onclick=e=>{const b=e.target.closest('[data-open]');if(b){open=b.dataset.open;filt='all';draw();scrollTo(0,0)}};
+}
+
+/* ---------- attendance: marking one class (saves on every tap) ---------- */
+let pending=0;
+function drawMark(){
+ const c=classes.find(x=>x.id===open);if(!c){open=null;draw();return}
+ const st=stuIn(c.id),P=st.filter(s=>att.get(s.id)?.status==='p').length,A=st.filter(s=>att.get(s.id)?.status==='a').length,U=st.length-P-A;
+ const show=filt==='un'?st.filter(s=>!att.has(s.id)):st;
+ $('#app').innerHTML=`<header><button class="hb" id="back" aria-label="Back">‹ Back</button><h1>${esc(c.name)}<small>${esc(nice(day))}</small></h1></header>
+ <main><div class="sum"><div class="g"><small>Present</small><b>${P}</b></div><div class="r"><small>Absent</small><b>${A}</b></div>
+ <button class="um ${filt==='un'?'on':''}" id="um"><small>Not marked ›</small><b>${U}</b></button></div>
+ <div class="saving" id="sv"></div>
+ ${U?`<button class="btn wide" id="allp" style="margin-bottom:10px">Mark the ${filt==='un'?'rest':U+' not marked'} present</button>`:''}
+ ${filt==='un'?`<p class="hint">Showing only students not marked yet. <a href="#" id="showall">Show everyone</a></p>`:''}
+ ${show.length?show.map(s=>{const m=att.get(s.id)?.status;return `<div class="row">${av(s.name)}<div class="t"><b>${esc(s.name)}</b><span>${m==='p'?'Present':m==='a'?'Absent':'Not marked'}</span></div>
+  <div class="pa"><button class="p ${m==='p'?'on':''}" data-m="${s.id}|p" aria-label="Present">P</button><button class="a ${m==='a'?'on':''}" data-m="${s.id}|a" aria-label="Absent">A</button></div></div>`}).join('')
+  :`<p class="hint" style="text-align:center;padding:20px">${st.length?'Everyone is marked. 🎉':'No students in this class yet.'}</p>`}
+ <p class="hint">Tap P or A. Tap it again to clear (not marked), for example if someone comes late. Every tap is saved straight away.</p></main>`;
+ $('#back').onclick=()=>{open=null;draw()};
+ $('#um').onclick=()=>{filt=filt==='un'?'all':'un';drawMark()};
+ if($('#showall'))$('#showall').onclick=e=>{e.preventDefault();filt='all';drawMark()};
+ if($('#allp'))$('#allp').onclick=async()=>{const todo=st.filter(s=>!att.has(s.id));for(const s of todo)setMark(s,c.id,'p',false);drawMark();await flush()};
+ $('main').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const [id,v]=b.dataset.m.split('|'),s=students.find(x=>x.id===id);
+  const cur=att.get(id)?.status;setMark(s,c.id,cur===v?null:v,true)};
+ savedNote();
+}
+const queue=new Map();let flushing=null;
+function setMark(s,cid,v,redraw){const prev=att.get(s.id)||null;
+ if(v)att.set(s.id,{date:day,student_id:s.id,class_id:cid,status:v,marked_by:me.id});else att.delete(s.id);
+ queue.set(s.id,{s,cid,v,prev,date:day});if(redraw){const y=scrollY;drawMark();scrollTo(0,y);flush()}}
+async function flush(){if(flushing)return flushing;
+ flushing=(async()=>{while(queue.size){const batch=[...queue.values()];queue.clear();pending=batch.length;savedNote();
+  const up=batch.filter(x=>x.v).map(x=>({date:x.date,student_id:x.s.id,class_id:x.cid,status:x.v,marked_by:me.id,updated_at:new Date().toISOString()}));
+  const del=batch.filter(x=>!x.v);let failed=[];
+  if(up.length){const {error}=await sb.from('attendance').upsert(up,{onConflict:'date,student_id'});if(error)failed.push(...batch.filter(x=>x.v).map(x=>[x,error]))}
+  for(const x of del){const {error}=await sb.from('attendance').delete().eq('date',x.date).eq('student_id',x.s.id);if(error)failed.push([x,error])}
+  if(failed.length){for(const [x] of failed)if(x.date===day){if(x.prev)att.set(x.s.id,x.prev);else att.delete(x.s.id)}
+   toast('Not saved: '+errText(failed[0][1]));if(open){const y=scrollY;drawMark();scrollTo(0,y)}}}
+  pending=0;flushing=null;savedNote()})();
+ return flushing}
+function savedNote(){const el=$('#sv');if(el)el.textContent=pending?'Saving…':'All changes saved ✓'}
+
+/* ---------- admin: classes and students ---------- */
+function drawStudents(){
+ if(stuCls&&!classes.some(c=>c.id===stuCls))stuCls='';if(!stuCls&&classes[0])stuCls=classes[0].id;
+ const list=students.filter(s=>stuCls==='none'?!s.class_id:s.class_id===stuCls),noCls=students.some(s=>!s.class_id);
+ $('#view').innerHTML=`<div class="chips">${classes.map(c=>`<button data-c="${c.id}" class="${c.id===stuCls?'on':''}">${esc(c.name)} (${stuIn(c.id).length})</button>`).join('')}
+ ${noCls?`<button data-c="none" class="${stuCls==='none'?'on':''}">No class</button>`:''}<button data-c="new">+ Class</button></div>
+ ${classes.length?`${stuCls!=='none'?`<div class="acts" style="margin:0 0 12px"><button class="btn pri" id="add">+ Add students</button><button class="btn" id="ren">Rename class</button></div>`:''}
+ ${list.length?list.map(s=>`<button class="row" data-s="${s.id}">${av(s.name)}<div class="t"><b>${esc(s.name)}${s.active?'':'<i class="pill">Left</i>'}</b><span>${esc(clsName(s.class_id))}</span></div><span class="go">›</span></button>`).join('')
+  :'<p class="hint">No students in this class yet.</p>'}`:'<p class="hint">Start by adding a class, for example “10th” or “Evening batch”.</p><button class="btn pri wide" id="nc">+ Add class</button>'}`;
+ $('#view').onclick=e=>{const c=e.target.closest('[data-c]');if(c){c.dataset.c==='new'?classForm():(stuCls=c.dataset.c,drawStudents());return}
+  const s=e.target.closest('[data-s]');if(s)studentForm(students.find(x=>x.id===s.dataset.s))};
+ if($('#nc'))$('#nc').onclick=()=>classForm();if($('#add'))$('#add').onclick=()=>addStudents();
+ if($('#ren'))$('#ren').onclick=()=>classForm(classes.find(c=>c.id===stuCls));
+}
+function classForm(c){
+ $('#view').innerHTML=`<div class="card"><b>${c?'Rename class':'New class'}</b><label class="f" for="cn">Class name</label><input class="inp" id="cn" value="${esc(c?.name||'')}" placeholder="e.g. 10th">
+ <div class="err" id="er"></div><div class="acts"><button class="btn" id="cx">Cancel</button><button class="btn pri" id="sv">Save</button></div>
+ ${c?`<button class="btn wide dan" id="del" style="margin-top:10px">Delete class</button><p class="hint">Deleting removes its attendance too. Students stay, with no class.</p>`:''}</div>`;
+ $('#cx').onclick=drawStudents;$('#cn').focus();
+ $('#sv').onclick=async()=>{const name=$('#cn').value.trim();if(!name)return $('#er').textContent='Enter a name.';$('#sv').disabled=true;
+  const {data,error}=c?await sb.from('classes').update({name}).eq('id',c.id).select().single():await sb.from('classes').insert({name}).select().single();
+  if(error){$('#sv').disabled=false;return $('#er').textContent=/duplicate|unique/i.test(error.message)?'A class with this name already exists.':errText(error)}
+  if(c)Object.assign(c,data);else classes.push(data);classes.sort(byName);stuCls=data.id;toast('Saved');drawStudents()};
+ if($('#del'))$('#del').onclick=async()=>{if(!confirm(`Delete class “${c.name}” and its attendance?`))return;
+  const {error}=await sb.from('classes').delete().eq('id',c.id);if(error)return toast(errText(error));
+  classes=classes.filter(x=>x.id!==c.id);students.forEach(s=>{if(s.class_id===c.id)s.class_id=null});links=links.filter(l=>l.class_id!==c.id);stuCls='';toast('Class deleted');drawStudents()};
+}
+function addStudents(){
+ $('#view').innerHTML=`<div class="card"><b>Add students to ${esc(clsName(stuCls))}</b><label class="f" for="nm">Names</label>
+ <textarea class="inp" id="nm" placeholder="One name per line&#10;Ali Khan&#10;Sara Ahmed"></textarea><p class="hint">Type one name on each line to add many at once.</p>
+ <div class="err" id="er"></div><div class="acts"><button class="btn" id="cx">Cancel</button><button class="btn pri" id="sv">Add</button></div></div>`;
+ $('#cx').onclick=drawStudents;$('#nm').focus();
+ $('#sv').onclick=async()=>{const names=$('#nm').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!names.length)return $('#er').textContent='Type at least one name.';
+  $('#sv').disabled=true;const {data,error}=await sb.from('students').insert(names.map(name=>({name,class_id:stuCls}))).select();
+  if(error){$('#sv').disabled=false;return $('#er').textContent=errText(error)}
+  students.push(...data);students.sort(byName);toast(`Added ${data.length} student${data.length>1?'s':''}`);drawStudents()};
+}
+function studentForm(s){
+ $('#view').innerHTML=`<div class="card"><b>Edit student</b><label class="f" for="nm">Name</label><input class="inp" id="nm" value="${esc(s.name)}">
+ <label class="f" for="cl">Class</label><select class="inp" id="cl"><option value="">No class</option>${classes.map(c=>`<option value="${c.id}" ${c.id===s.class_id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+ <label class="check"><input type="checkbox" id="lf" ${s.active?'':'checked'}> <span><b>Left</b> (closed). Will not show in attendance.</span></label>
+ <div class="err" id="er"></div><div class="acts"><button class="btn" id="cx">Cancel</button><button class="btn pri" id="sv">Save</button></div>
+ <button class="btn wide dan" id="del" style="margin-top:10px">Delete student</button></div>`;
+ $('#cx').onclick=drawStudents;
+ $('#sv').onclick=async()=>{const name=$('#nm').value.trim();if(!name)return $('#er').textContent='Enter a name.';
+  const upd={name,class_id:$('#cl').value||null,active:!$('#lf').checked};$('#sv').disabled=true;
+  const {error}=await sb.from('students').update(upd).eq('id',s.id);if(error){$('#sv').disabled=false;return $('#er').textContent=errText(error)}
+  Object.assign(s,upd);students.sort(byName);toast('Saved');drawStudents()};
+ $('#del').onclick=async()=>{if(!confirm(`Delete ${s.name} and all their attendance?`))return;
+  const {error}=await sb.from('students').delete().eq('id',s.id);if(error)return toast(errText(error));
+  students=students.filter(x=>x.id!==s.id);att.delete(s.id);toast('Deleted');drawStudents()};
+}
+
+/* ---------- admin: teachers ---------- */
+const teachers=()=>profiles.filter(p=>p.role==='teacher').sort(byName);
+function drawTeachers(){const ts=teachers();
+ $('#view').innerHTML=`<button class="btn pri wide" id="add" style="margin-bottom:12px">+ Add teacher</button>
+ ${ts.length?ts.map(t=>{const cs=links.filter(l=>l.teacher_id===t.id).map(l=>clsName(l.class_id));
+  return `<button class="row" data-t="${t.id}">${av(t.name)}<div class="t"><b>${esc(t.name)}${t.active?'':'<i class="pill">Off</i>'}</b><span>ID: ${esc(t.login)}</span><span>${cs.length?esc(cs.join(', ')):'No classes'}</span></div><span class="go">›</span></button>`}).join('')
+ :'<p class="hint">No teachers yet. Add one, then give them their login ID and password.</p>'}`;
+ $('#add').onclick=()=>teacherForm();
+ $('#view').onclick=e=>{const b=e.target.closest('[data-t]');if(b)teacherForm(profiles.find(p=>p.id===b.dataset.t))};
+}
+function teacherForm(t){const mine=new Set(t?links.filter(l=>l.teacher_id===t.id).map(l=>l.class_id):[]);
+ $('#view').innerHTML=`<div class="card"><b>${t?'Edit teacher':'Add teacher'}</b>
+ <label class="f" for="nm">Name</label><input class="inp" id="nm" value="${esc(t?.name||'')}" placeholder="e.g. Mr Rahman">
+ ${t?`<p class="hint">Login ID: <b>${esc(t.login)}</b></p>`:`<label class="f" for="id">Login ID</label><input class="inp" id="id" autocapitalize="none" placeholder="e.g. rahman"><p class="hint">3–30 letters or numbers, no spaces.</p>`}
+ <label class="f" for="pw">${t?'Set a new password (optional)':'Password'}</label><input class="inp" id="pw" type="text" autocomplete="off" placeholder="${t?'Leave empty to keep the old one':'At least 6 characters'}">
+ <label class="f">Classes this teacher can mark</label><div class="card" style="padding:4px 14px;margin:0">${classes.length?classes.map(c=>`<label class="check"><input type="checkbox" value="${c.id}" ${mine.has(c.id)?'checked':''}> ${esc(c.name)}</label>`).join(''):'<p class="hint">No classes yet.</p>'}</div>
+ ${t?`<label class="check" style="margin-top:8px"><input type="checkbox" id="off" ${t.active?'':'checked'}> <span><b>Turn off access</b>. They cannot log in.</span></label>`:''}
+ <div class="err" id="er"></div><div class="acts"><button class="btn" id="cx">Cancel</button><button class="btn pri" id="sv">Save</button></div></div>`;
+ $('#cx').onclick=drawTeachers;
+ $('#sv').onclick=async()=>{const name=$('#nm').value.trim(),pw=$('#pw').value,want=[...document.querySelectorAll('.check input[value]:checked')].map(x=>x.value),er=$('#er');
+  if(!name)return er.textContent='Enter a name.';
+  let id=t?.id;$('#sv').disabled=true;const fail=m=>{er.textContent=m;$('#sv').disabled=false};
+  if(!t){const lid=cleanId($('#id').value);if(!okId(lid))return fail('Login ID: 3–30 letters or numbers, no spaces.');if(pw.length<6)return fail('Password must be at least 6 characters.');
+   // a separate client so the admin stays logged in while the new account is created
+   const tmp=supabase.createClient(URL_,KEY,{auth:{persistSession:false,autoRefreshToken:false,storageKey:'munawar-portal-tmp'}});
+   const {data,error}=await tmp.auth.signUp({email:emailOf(lid),password:pw,options:{data:{login:lid,name}}});
+   if(error)return fail(errText(error));id=data.user.id;await tmp.auth.signOut().catch(()=>{});
+  }else if(pw){if(pw.length<6)return fail('Password must be at least 6 characters.');const {error}=await sb.rpc('admin_set_password',{uid:id,pass:pw});if(error)return fail(errText(error))}
+  const {data:p,error:e1}=await sb.from('profiles').update({name,role:'teacher',active:t?!$('#off').checked:true}).eq('id',id).select().single();if(e1)return fail(errText(e1));
+  const had=[...mine],add=want.filter(x=>!mine.has(x)),rem=had.filter(x=>!want.includes(x));
+  if(rem.length){const {error}=await sb.from('teacher_classes').delete().eq('teacher_id',id).in('class_id',rem);if(error)return fail(errText(error))}
+  if(add.length){const {error}=await sb.from('teacher_classes').insert(add.map(c=>({teacher_id:id,class_id:c})));if(error)return fail(errText(error))}
+  const i=profiles.findIndex(x=>x.id===id);if(i>=0)profiles[i]=p;else profiles.push(p);
+  links=links.filter(l=>l.teacher_id!==id).concat(want.map(c=>({teacher_id:id,class_id:c})));
+  toast(t?'Saved':`Teacher added. Login ID: ${p.login}`);drawTeachers()};
+}
+
+/* refresh when coming back to the app, so the admin sees teachers' marks */
+document.addEventListener('visibilitychange',async()=>{if(document.hidden||!me||pending||!(open||$('#dt')))return;await load();if(open){const y=scrollY;drawMark();scrollTo(0,y)}else if($('#dt'))draw()});
+sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&me){me=null;showLogin()}});
+boot();
+}
+</script>
+</body>
+</html>

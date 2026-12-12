@@ -1047,7 +1047,7 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.11 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
+ <p class="hint">Student Directory 1.12 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
