@@ -385,8 +385,8 @@ function tx(stores,mode,fn){return new Promise((res,rej)=>{const t=db.transactio
 const getMeta=k=>tx('meta','readonly',t=>t.objectStore('meta').get(k));
 const setMeta=(k,v)=>tx('meta','readwrite',t=>t.objectStore('meta').put(v,k));
 const allRows=()=>tx('students','readonly',t=>t.objectStore('students').getAll());
-const putRow=r=>tx('students','readwrite',t=>t.objectStore('students').put(r));
-const delRow=id=>tx('students','readwrite',t=>t.objectStore('students').delete(id));
+const putRow=r=>tx('students','readwrite',t=>t.objectStore('students').put(r)).then(x=>{cloudDirty();return x});
+const delRow=id=>tx('students','readwrite',t=>t.objectStore('students').delete(id)).then(x=>{cloudDirty();return x});
 
 /* ---------- crypto ---------- */
 const PIN_ITER=310000,RC_ITER=150000;
@@ -447,7 +447,7 @@ function setupFlow(){
    showRecovery(code,'Save your recovery code','If you forget your PIN, this code is the only way back into your data. Write it on paper and keep it somewhere safe. It will not be shown again.',async()=>{
     await setMeta('keys',k);keys=k;await openWith(raw)});
   },links:[{text:'Start over',fn:setupFlow}]});
- }});
+ },links:[{text:'Restore from online backup',fn:()=>cloudRestoreForm(lockEl)}]});
 }
 function showRecovery(code,title,sub,onOk){
  lockEl.innerHTML=`<div class="lockcard"><h1>${esc(title)}</h1><p class="sub">${esc(sub)}</p>
@@ -500,6 +500,7 @@ async function openWith(raw){
  students=out.filter(x=>!x.kind);enqs=out.filter(x=>x.kind==='enq');atts=out.filter(x=>x.kind==='att');teachers=out.filter(x=>x.kind==='tch');signName=(await getMeta('sign'))||'';hideLock();
  const t=T0();setTab(students.some(x=>unpaid(x,t).length)?'fees':enqDue().length?'enq':'students');
  if(bad)toast(bad+' record(s) could not be read');
+ cloudAfterUnlock();
 }
 function lock(){closeAtt();dekRaw=null;dek=null;students=[];enqs=[];atts=[];teachers=[];$('#tList').innerHTML='';$('#cGrid').innerHTML='';$('#aToday').innerHTML='';$('#enqList').innerHTML='';$('#enqDue').innerHTML='';$('#list').innerHTML='';$('#feesView').innerHTML='';lockScreen()}
 
@@ -535,9 +536,10 @@ function renderMiss(){const el=$('#miss'),act=students.filter(s=>!s.closed),MF=M
  el.innerHTML=rows.length?`<div class="miss"><b>Missing details</b>${rows.map(([m,n])=>`<button data-m="${m.k}"><span>${n} student${n===1?' has':'s have'} ${m.l}</span><i>›</i></button>`).join('')}</div>`:'';
  el.onclick=e=>{const b=e.target.closest('[data-m]');if(b){miss=b.dataset.m;cls='';render();window.scrollTo(0,0)}}}
 async function renderNudge(){
- const last=await getMeta('lastBackup');const el=$('#nudge');
- if(students.length&&(!last||Date.now()-last>30*864e5))
-  el.innerHTML=`<div class="nudge"><span>${last?'Your last backup is over 30 days old.':'You have no backup yet.'} If this phone is lost or reset, the list is gone.</span><button id="nBk">Back up</button></div>`,$('#nBk').onclick=exportBackup;
+ const last=Math.max((await getMeta('lastBackup'))||0,(await getMeta('cloudLast'))||0),cl=await getMeta('cloud');const el=$('#nudge');
+ if(students.length&&(!last||Date.now()-last>7*864e5)){
+  el.innerHTML=`<div class="nudge"><span>${last?'No backup in the last 7 days.':'You have no backup yet.'} If this phone is lost or reset, everything is gone.${cl?'':' Turn on online backup in Settings.'}</span><button id="nBk">Back up now</button></div>`;
+  $('#nBk').onclick=()=>cl?cloudBackup(true):exportBackup()}
  else el.innerHTML='';
 }
 
@@ -1039,7 +1041,8 @@ async function showSettings(){
  <div class="sec">Backup</div><div class="set">
   <button class="btn" id="sExp">Export backup file <small>${last?'Last: '+esc(new Date(last).toLocaleDateString()):'Never'}</small></button>
   <button class="btn" id="sImp">Restore from backup file</button></div>
- <p class="hint">The backup is encrypted. Save it to Google Drive, email it to yourself, or copy it to a computer. To open it you need the PIN you had when you made it, or your recovery code.</p>
+ <p class="hint">The backup is encrypted. Tap Export and choose Google Drive or WhatsApp in the share menu. To open it you need the PIN you had when you made it, or your recovery code.</p>
+ <div class="sec">Online backup</div><div id="cloudBox"></div>
  <div class="sec">Security</div><div class="set">
   <button class="btn" id="sPin">Change PIN</button>
   <button class="btn" id="sRc">Make a new recovery code</button>
@@ -1047,7 +1050,8 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.12 · Everything stays on this phone. Nothing is sent anywhere.</p>`);
+ <p class="hint">Student Directory 1.13 · Your data stays on this phone. If online backup is on, an encrypted copy is also kept online, readable only with your PIN or recovery code.</p>`);
+ drawCloudBox();
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
@@ -1080,6 +1084,105 @@ $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';
   await tx(['meta','students'],'readwrite',t=>{const st=t.objectStore('students');st.clear();for(const r of d.students)st.put({id:r.id,iv:r.iv,ct:r.ct});t.objectStore('meta').put(d.keys,'keys');t.objectStore('meta').put({n:0,until:0},'fails');t.objectStore('meta').put(Date.now(),'lastBackup')});
   keys=d.keys;closeSheet();lock();lockScreen('Backup restored. Enter the PIN from that backup.')},true);
 };
+
+/* ---------- online backup (Supabase, the portal's project) ----------
+   The backup file is the same as "Export backup file": every record is already encrypted
+   with the data key, which is locked by the PIN and the recovery code. Nothing readable leaves the phone.
+   Needs portal/app-backup.sql run once in Supabase. Only the portal admin can read or write. */
+const SB_URL='https://wpvrlnrngceysbnoezdt.supabase.co',SB_KEY='sb_publishable_9ZOqxXA-qI0ZXu_AGRFu6w_6xqjqfXA',SB_DOMAIN='portal.munawar.app',BUCKET='app-backups';
+let cloudTok=null,cloudExp=0,cloudTimer=null,cloudBusy=false,pendingCloud=null;
+const loginEmail=id=>{id=String(id).trim();return id.includes('@')?id:id.toLowerCase()+'@'+SB_DOMAIN};
+async function sbToken(grant,body){
+ let r;try{r=await fetch(`${SB_URL}/auth/v1/token?grant_type=${grant}`,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)})}
+ catch{throw new Error('No internet connection.')}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(r.status===400||r.status===401?(grant==='password'?'Wrong login or password.':'Please sign in again.'):'Could not reach the backup server.');
+ return j}
+async function saveCloudSession(j,login){cloudTok=j.access_token;cloudExp=Date.now()+((j.expires_in||3600)-60)*1000;
+ const prev=(await getMeta('cloud'))||{};await setMeta('cloud',{login:login||prev.login,rt:await seal(dek,te.encode(j.refresh_token))})}
+async function cloudAccess(){
+ if(cloudTok&&Date.now()<cloudExp)return cloudTok;
+ const c=await getMeta('cloud');if(!c||!dek)throw new Error('Online backup is not connected.');
+ const rt=td.decode(await unseal(dek,c.rt));const j=await sbToken('refresh_token',{refresh_token:rt});await saveCloudSession(j);return cloudTok}
+async function sbUpload(tok,path,body){let r;
+ try{r=await fetch(`${SB_URL}/storage/v1/object/${BUCKET}/${path}`,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+tok,'x-upsert':'true','Content-Type':'application/json'},body})}
+ catch{throw new Error('No internet connection.')}
+ if(!r.ok){const t=await r.text().catch(()=>'');
+  if(/bucket not found/i.test(t))throw new Error('Online backup is not set up yet. Run the setup step in Supabase.');
+  if(r.status===403||/row-level security|unauthorized/i.test(t))throw new Error('This login is not allowed to back up. Use the portal admin login.');
+  if(r.status===413||/too large|maximum allowed size/i.test(t))throw new Error('The backup is too large. Remove some large photos and try again.');
+  throw new Error('Backup failed. Try again later.')}}
+async function sbDownload(tok,path){let r;
+ try{r=await fetch(`${SB_URL}/storage/v1/object/authenticated/${BUCKET}/${path}`,{headers:{apikey:SB_KEY,Authorization:'Bearer '+tok},cache:'no-store'})}
+ catch{throw new Error('No internet connection.')}
+ if(r.status===400||r.status===404){const t=await r.text().catch(()=>'');if(/bucket not found/i.test(t))throw new Error('Online backup is not set up yet.');throw new Error('No online backup found for this login.')}
+ if(!r.ok)throw new Error(r.status===403?'This login is not allowed to read backups.':'Could not download the backup.');
+ return r.text()}
+async function backupJSON(){const rows=await allRows();return JSON.stringify({app:'student-directory',v:1,made:new Date().toISOString(),count:rows.length,keys,students:rows})}
+async function cloudBackup(manual){
+ if(cloudBusy||!dek)return;if(!(await getMeta('cloud'))){if(manual)toast('Online backup is not connected');return}
+ if(!navigator.onLine){if(manual)toast('No internet. It will back up when you are online.');return}
+ cloudBusy=true;if(manual)toast('Backing up…');
+ try{const tok=await cloudAccess(),body=await backupJSON();
+  await sbUpload(tok,'latest.json',body);await sbUpload(tok,`week/${WD[new Date().getDay()]}.json`,body);
+  await setMeta('cloudLast',Date.now());await setMeta('cloudErr','');await setMeta('cloudDirty',false);
+  if(manual)toast('Online backup done');renderNudge();if($('#cloudBox'))drawCloudBox()}
+ catch(e){await setMeta('cloudErr',e.message);if(manual)toast(e.message);if($('#cloudBox'))drawCloudBox()}
+ finally{cloudBusy=false}}
+function cloudDirty(){if(!dek)return;setMeta('cloudDirty',true).then(()=>getMeta('cloud')).then(c=>{if(!c)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>cloudBackup(false),20000)}).catch(()=>{})}
+async function cloudAfterUnlock(){
+ if(pendingCloud){const p=pendingCloud;pendingCloud=null;try{await saveCloudSession(p.j,p.login)}catch{}}
+ const c=await getMeta('cloud');if(!c)return;const last=(await getMeta('cloudLast'))||0,dirty=await getMeta('cloudDirty');
+ if(dirty||Date.now()-last>20*3600e3)setTimeout(()=>cloudBackup(false),3000)}
+window.addEventListener('online',()=>{getMeta('cloudDirty').then(d=>{if(d&&dek)cloudBackup(false)}).catch(()=>{})});
+const ago=t=>{if(!t)return 'never';const d=new Date(t),td0=T0();const tm=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+ return d>=td0?'today, '+tm:d>=addDays(td0,-1)?'yesterday, '+tm:fmtD(d)+', '+tm};
+async function drawCloudBox(){const box=$('#cloudBox');if(!box)return;const c=await getMeta('cloud'),last=await getMeta('cloudLast'),err=await getMeta('cloudErr');
+ if(!c){box.innerHTML=`<p class="hint" style="margin-top:0">Saves an encrypted copy online every day, so a phone reset or a lost phone does not lose your data. Sign in with your portal admin login.</p>
+  <label class="f" for="cLog">Portal admin login</label><input class="inp" id="cLog" autocomplete="username" autocapitalize="none" spellcheck="false">
+  <label class="f" for="cPw">Password</label><input class="inp" id="cPw" type="password" autocomplete="current-password">
+  <div class="err" id="cErr"></div><button class="btn pri" id="cGo" style="width:100%">Turn on online backup</button>
+  <button class="btn" id="cRes" style="width:100%;margin-top:8px">Restore from online backup</button>`;
+  $('#cGo').onclick=async()=>{const lg=$('#cLog').value.trim(),pw=$('#cPw').value;if(!lg||!pw){$('#cErr').textContent='Enter your login and password.';return}
+   $('#cGo').disabled=true;$('#cErr').textContent='Connecting…';
+   try{const j=await sbToken('password',{email:loginEmail(lg),password:pw});await saveCloudSession(j,lg);await cloudBackup(false);
+    const e2=await getMeta('cloudErr');if(e2){await setMeta('cloud',null);cloudTok=null;$('#cErr').textContent=e2;$('#cGo').disabled=false;return}
+    toast('Online backup is on');drawCloudBox()}
+   catch(e){$('#cErr').textContent=e.message;$('#cGo').disabled=false}};
+  $('#cRes').onclick=()=>cloudRestoreForm($('#sheet'),true);return}
+ box.innerHTML=`<div class="kv" style="margin-top:0"><div><small>Status</small><p>${err?`<b style="color:var(--bad)">${esc(err)}</b>`:'<b style="color:var(--ok)">On</b> · backs up daily and after changes'}</p></div>
+  <div><small>Last online backup</small><p>${esc(ago(last))}</p></div><div><small>Signed in as</small><p>${esc(c.login||'')}</p></div></div>
+  <div class="grid2"><button class="btn pri" id="cNow">Back up now</button><button class="btn" id="cOff">Turn off</button></div>
+  <button class="btn" id="cRes" style="width:100%;margin-top:8px">Restore from online backup</button>`;
+ $('#cNow').onclick=()=>cloudBackup(true);
+ $('#cOff').onclick=async()=>{await setMeta('cloud',null);cloudTok=null;toast('Online backup turned off');drawCloudBox();renderNudge()};
+ $('#cRes').onclick=()=>cloudRestoreForm($('#sheet'),true)}
+function cloudRestoreForm(target,inSheet){
+ const back=()=>{if(inSheet)showSettings();else setupFlow()};
+ target.innerHTML=`<div class="lockcard" style="${inSheet?'color:var(--ink)':''}"><h1>Restore from online backup</h1>
+ <p class="sub">${inSheet?'This replaces everything on this phone with the latest online backup.':'Sign in with your portal admin login to bring back your data.'}</p>
+ <input type="text" id="rLog" placeholder="Portal admin login" autocomplete="username" autocapitalize="none" spellcheck="false" style="text-transform:none;font:16px system-ui,sans-serif;text-align:left${inSheet?';border:1px solid var(--line)':''}">
+ <input type="password" id="rPw" placeholder="Password" autocomplete="current-password" class="${inSheet?'':''}" style="width:100%;padding:14px;border-radius:10px;border:${inSheet?'1px solid var(--line)':'0'};margin-top:10px;font-size:16px;color:#111;background:#fff">
+ <div class="msg" id="rMsg" style="margin-top:10px;${inSheet?'color:var(--bad)':''}"></div>
+ <button class="wbtn" id="rGo" style="${inSheet?'background:var(--brand);color:#fff':''}">Find my backup</button><button class="link" id="rBack" style="${inSheet?'color:var(--ink)':''}">Back</button></div>`;
+ if(target===lockEl){lockEl.classList.remove('hide');$('#app').classList.add('hide')}
+ $('#rBack').onclick=back;
+ $('#rGo').onclick=async()=>{const m=$('#rMsg'),lg=$('#rLog').value.trim(),pw=$('#rPw').value;if(!lg||!pw){m.textContent='Enter your login and password.';return}
+  $('#rGo').disabled=true;m.textContent='Signing in…';
+  try{const j=await sbToken('password',{email:loginEmail(lg),password:pw});m.textContent='Downloading backup…';
+   const d=JSON.parse(await sbDownload(j.access_token,'latest.json'));
+   if(d?.app!=='student-directory'||!d.keys?.byPin||!d.keys?.byRc||!Array.isArray(d.students))throw new Error('The online backup could not be read.');
+   const n=d.students.length;
+   m.innerHTML='';target.querySelector('.lockcard').insertAdjacentHTML('beforeend',`<div class="kv" style="width:100%;margin-top:14px;color:var(--ink)"><div><small>Backup found</small><p><b>${esc(fmtD(new Date(d.made)))}, ${esc(new Date(d.made).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))}</b><br>${n} saved record${n===1?'':'s'} (students, fees, attendance, enquiries, teachers)</p></div></div>
+    <button class="wbtn" id="rYes" style="background:var(--ok);color:#fff">Restore this backup</button>`);
+   $('#rGo').classList.add('hide');
+   $('#rYes').onclick=async()=>{$('#rYes').disabled=true;
+    await tx(['meta','students'],'readwrite',t=>{const st=t.objectStore('students');st.clear();for(const r of d.students)if(r&&typeof r.id==='string'&&r.iv&&r.ct)st.put({id:r.id,iv:r.iv,ct:r.ct});
+     const mt=t.objectStore('meta');mt.put(d.keys,'keys');mt.put({n:0,until:0},'fails');mt.put(Date.now(),'cloudLast');mt.put(false,'cloudDirty');mt.put('','cloudErr')});
+    keys=d.keys;pendingCloud={j,login:lg};if(inSheet){closeSheet();lock()}
+    lockScreen('Backup restored. Enter the PIN you had when it was made, or use your recovery code.')}}
+  catch(e){m.textContent=e.message;$('#rGo').disabled=false}};
+}
 
 /* ---------- events ---------- */
 $('#q').oninput=e=>{query=e.target.value;render()};
