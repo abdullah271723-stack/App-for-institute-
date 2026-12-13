@@ -1088,7 +1088,7 @@ $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';
 /* ---------- online backup (Supabase, the portal's project) ----------
    The backup file is the same as "Export backup file": every record is already encrypted
    with the data key, which is locked by the PIN and the recovery code. Nothing readable leaves the phone.
-   Needs portal/app-backup.sql run once in Supabase. Only the portal admin can read or write. */
+   Needs student-directory-backup.sql run once in Supabase. Only the portal admin can read or write. */
 const SB_URL='https://wpvrlnrngceysbnoezdt.supabase.co',SB_KEY='sb_publishable_9ZOqxXA-qI0ZXu_AGRFu6w_6xqjqfXA',SB_DOMAIN='portal.munawar.app',BUCKET='app-backups';
 let cloudTok=null,cloudExp=0,cloudTimer=null,cloudBusy=false,pendingCloud=null;
 const loginEmail=id=>{id=String(id).trim();return id.includes('@')?id:id.toLowerCase()+'@'+SB_DOMAIN};
