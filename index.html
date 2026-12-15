@@ -286,6 +286,7 @@ select.inp{appearance:auto}
 <div id="sheetWrap" class="hide"><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" class="hide" role="status"></div>
 <input type="file" id="importFile" accept="application/json,.json" class="hide">
+<input type="file" id="listFile" accept="application/json,.json,text/csv,.csv" class="hide">
 
 <script>
 {
@@ -342,7 +343,7 @@ function defaultFrom(adm){const a=parseD(adm),t=T0();if(t-a<32*864e5)return adm;
 const waNum=p=>{let d=String(p||'').replace(/\D/g,'');if(d.length===11&&d[0]==='0')d=d.slice(1);if(d.length===10)d='91'+d;return d};
 let signName='';
 /* phone numbers: each record has phones:[{label,num,main}]; older records had phone/parentPhone */
-const LABELS=['Personal','Father','Mother','Guardian'];
+const LABELS=['Personal','Father','Mother','Guardian','Brother','Sister'];
 function phonesOf(r){if(Array.isArray(r.phones)&&r.phones.length)return r.phones;const out=[];
  if(r.phone)out.push({label:'Personal',num:r.phone,main:!r.parentPhone});
  if(r.parentPhone)out.push({label:'Guardian',num:r.parentPhone,main:true});return out}
@@ -1040,7 +1041,8 @@ async function showSettings(){
  openSheet(`<h2>Settings<button class="close" aria-label="Close">×</button></h2>
  <div class="sec">Backup</div><div class="set">
   <button class="btn" id="sExp">Export backup file <small>${last?'Last: '+esc(new Date(last).toLocaleDateString()):'Never'}</small></button>
-  <button class="btn" id="sImp">Restore from backup file</button></div>
+  <button class="btn" id="sImp">Restore from backup file</button>
+  <button class="btn" id="sList">Import student list <small>adds students</small></button></div>
  <p class="hint">The backup is encrypted. Tap Export and choose Google Drive or WhatsApp in the share menu. To open it you need the PIN you had when you made it, or your recovery code.</p>
  <div class="sec">Online backup</div><div id="cloudBox"></div>
  <div class="sec">Security</div><div class="set">
@@ -1050,11 +1052,12 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.13 · Your data stays on this phone. If online backup is on, an encrypted copy is also kept online, readable only with your PIN or recovery code.</p>`);
+ <p class="hint">Student Directory 1.14 · Your data stays on this phone. If online backup is on, an encrypted copy is also kept online, readable only with your PIN or recovery code.</p>`);
  drawCloudBox();
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
+ $('#sList').onclick=()=>$('#listFile').click();
  $('#sAl').onchange=e=>setMeta('autolock',+e.target.value);
  $('#sPin').onclick=()=>verifyThen('Enter current PIN',raw=>{newPinFlow(raw,async()=>{closeSheet();toast('PIN changed')},$('#sheet'))});
  $('#sRc').onclick=()=>verifyThen('Enter current PIN',async raw=>{
@@ -1083,6 +1086,34 @@ $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';
  ask('Restore this backup?',`This replaces the ${students.length+enqs.length} record(s) on this phone (students and enquiries) with the ${d.students.length} in the backup from ${new Date(d.made).toLocaleDateString()}. The app will lock; open it with the PIN you had when the backup was made, or your recovery code.`,'Restore',async()=>{
   await tx(['meta','students'],'readwrite',t=>{const st=t.objectStore('students');st.clear();for(const r of d.students)st.put({id:r.id,iv:r.iv,ct:r.ct});t.objectStore('meta').put(d.keys,'keys');t.objectStore('meta').put({n:0,until:0},'fails');t.objectStore('meta').put(Date.now(),'lastBackup')});
   keys=d.keys;closeSheet();lock();lockScreen('Backup restored. Enter the PIN from that backup.')},true);
+};
+
+/* ---------- import a student list (a file made from register photos, or CSV) ----------
+   JSON: {app:'student-directory-import',students:[{name,cls,admDate,fee,note,phones:[{label,num,main}]}]}
+   CSV:  name,class,phone1,phone2,... (a phone may be written "F:9876543210") */
+function parseList(text){const t=text.trim();
+ if(t.startsWith('{')||t.startsWith('[')){const d=JSON.parse(t);return Array.isArray(d)?d:d.students}
+ const L={F:'Father',M:'Mother',G:'Guardian',B:'Brother',S:'Sister',P:'Personal',SP:'Personal'};
+ return t.split(/\r?\n/).map(l=>l.split(',').map(x=>x.trim())).filter(c=>c[0]&&!/^name$/i.test(c[0])).map(c=>({name:c[0],cls:c[1]||'',
+  phones:c.slice(2).filter(Boolean).map((x,i)=>{const m=x.match(/^([A-Za-z.]+)\s*[:\-]\s*(.+)$/);const lb=m?L[m[1].replace(/\./g,'').toUpperCase()]||'Guardian':'Guardian';return {label:lb,num:m?m[2]:x,main:i===0}})}))}
+function cleanImport(r){const name=String(r?.name||'').trim();if(!name)return null;
+ let phones=(Array.isArray(r.phones)?r.phones:[]).map(p=>({label:LABELS.includes(p.label)?p.label:'Guardian',num:String(p.num||'').trim(),main:!!p.main})).filter(p=>telOf(p.num).replace('+','').length>=5).slice(0,4);
+ if(phones.length&&!phones.some(p=>p.main))phones[0].main=true;if(phones.filter(p=>p.main).length>1){let f=false;phones.forEach(p=>{if(p.main){p.main=!f;f=true}})}
+ const adm=validD(r.admDate)?r.admDate:'';return {name,cls:String(r.cls||'').trim(),phones,admDate:adm,fee:Math.max(0,Math.round(Number(r.fee)||0)),note:String(r.note||'').trim()}}
+const dupOf=r=>students.find(s=>s.name.trim().toLowerCase()===r.name.toLowerCase()&&(!r.phones.length||phonesOf(s).some(p=>r.phones.some(q=>telOf(q.num).slice(-10)===telOf(p.num).slice(-10)))));
+$('#listFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ let rows;try{rows=parseList(await f.text())}catch{toast('That file could not be read');return}
+ if(!Array.isArray(rows)||!rows.length){toast('No students found in that file');return}
+ const all=rows.map(cleanImport).filter(Boolean),dup=all.filter(dupOf),add=all.filter(r=>!dupOf(r));
+ openSheet(`<h2>Import student list<button class="close" aria-label="Close">×</button></h2>
+ <div class="sum s2"><div class="g"><small>New students</small><b>${add.length}</b></div><div><small>Already in the app (skipped)</small><b>${dup.length}</b></div></div>
+ ${add.length?`<div class="kv">${add.map(r=>`<div><small>${esc([r.cls,r.admDate?fmtD(parseD(r.admDate)):''].filter(Boolean).join(' · '))}</small><p><b>${esc(r.name)}</b>${r.phones.length?'<br>'+r.phones.map(p=>esc(p.label+' '+p.num)+(p.main?' ★':'')).join(' · '):' · <span style="color:var(--bad)">no number</span>'}${r.note?`<br><small>${esc(r.note)}</small>`:''}</p></div>`).join('')}</div>`:'<p class="hint">Everyone in this file is already in the app.</p>'}
+ <div class="acts"><button class="btn" data-close>Cancel</button>${add.length?`<button class="btn pri" id="lGo">Import ${add.length} student${add.length>1?'s':''}</button>`:''}</div>`);
+ if($('#lGo'))$('#lGo').onclick=async()=>{$('#lGo').disabled=true;$('#lGo').textContent='Importing…';const now=Date.now();let n=0;
+  try{for(const r of add){await saveStudent({id:crypto.randomUUID(),name:r.name,phones:r.phones,phone:mainNum({phones:r.phones}),cls:r.cls,note:r.note,photo:'',
+    admDate:r.admDate,fee:r.fee,feeFrom:r.admDate,payments:[],created:now+n,updated:now+n});n++}
+   closeSheet();render();toast(`${n} student${n>1?'s':''} imported`)}
+  catch{toast(`Stopped after ${n}. Try importing the file again; saved ones will be skipped.`);render()}};
 };
 
 /* ---------- online backup (Supabase, the portal's project) ----------
@@ -1138,6 +1169,7 @@ window.addEventListener('online',()=>{getMeta('cloudDirty').then(d=>{if(d&&dek)c
 const ago=t=>{if(!t)return 'never';const d=new Date(t),td0=T0();const tm=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
  return d>=td0?'today, '+tm:d>=addDays(td0,-1)?'yesterday, '+tm:fmtD(d)+', '+tm};
 async function drawCloudBox(){const box=$('#cloudBox');if(!box)return;const c=await getMeta('cloud'),last=await getMeta('cloudLast'),err=await getMeta('cloudErr');
+ if(!box.isConnected)return;
  if(!c){box.innerHTML=`<p class="hint" style="margin-top:0">Saves an encrypted copy online every day, so a phone reset or a lost phone does not lose your data. Sign in with your portal admin login.</p>
   <label class="f" for="cLog">Portal admin login</label><input class="inp" id="cLog" autocomplete="username" autocapitalize="none" spellcheck="false">
   <label class="f" for="cPw">Password</label><input class="inp" id="cPw" type="password" autocomplete="current-password">
