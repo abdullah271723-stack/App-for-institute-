@@ -285,7 +285,7 @@ select.inp{appearance:auto}
 </div>
 <div id="sheetWrap" class="hide"><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" class="hide" role="status"></div>
-<input type="file" id="importFile" accept="application/json,.json" class="hide">
+<input type="file" id="importFile" accept="application/json,.json,text/plain,.txt" class="hide">
 <input type="file" id="listFile" accept="application/json,.json,text/csv,.csv" class="hide">
 
 <script>
@@ -1050,7 +1050,7 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.15 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
+ <p class="hint">Student Directory 1.16 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
@@ -1070,12 +1070,12 @@ function verifyThen(title,fn){
 async function exportBackup(){
  const rows=await allRows();
  const data={app:'student-directory',v:1,made:new Date().toISOString(),count:rows.length,keys,students:rows};
- const blob=new Blob([JSON.stringify(data)],{type:'application/json'});const name=`students-backup-${today()}.json`;
- const file=new File([blob],name,{type:'application/json'});
+ const blob=new Blob([JSON.stringify(data)],{type:'text/plain'});const name=`students-backup-${today()}.txt`;
+ const file=new File([blob],name,{type:'text/plain'});
  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});await setMeta('lastBackup',Date.now());toast('Backup ready');render();return}}
  catch(e){if(e.name==='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(a.href),4000);await setMeta('lastBackup',Date.now());toast('Backup saved to Downloads');render();
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000);await setMeta('lastBackup',Date.now());toast('Saved to Downloads. To put it in Drive: open Drive, tap +, Upload, and pick it.');render();
 }
 $('#importFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  let d;try{d=JSON.parse(await f.text())}catch{toast('That is not a backup file');return}
