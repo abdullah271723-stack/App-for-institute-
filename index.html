@@ -153,6 +153,8 @@ main{max-width:760px;margin:0 auto;padding:12px 12px calc(170px + env(safe-area-
 .pe .star,.pe .rm{width:44px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:20px;color:var(--mute)}
 .pe .star.on{background:var(--accent);border-color:var(--accent);color:#fff}
 button.call{border:0}
+.payedit{flex:1;text-align:left;background:none;border:0;padding:0;min-height:44px;font:inherit;color:inherit}
+.payedit small{display:block;color:var(--mute);font-size:13px}
 .bill{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:6px}
 .bill .bn{min-width:58px;font-size:16px;color:var(--brand2)}.bill .bn.dup{color:var(--bad)}
 .bill .bt{flex:1;min-width:0}.bill .bt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bill .bt small{color:var(--mute);font-size:13px}
@@ -1004,6 +1006,9 @@ function showDetail(id){const s=students.find(x=>x.id===id);if(!s)return;
  <div class="acts"><button class="btn dan" id="dDel">Delete</button><button class="btn pri" id="dEdit">Edit</button></div>`);
  $('#dEdit').onclick=()=>showForm(s);
  $('#sheet').onclick=e=>{const sm=e.target.closest('[data-sm]');if(sm){const [y,m]=sm.dataset.sm.split('|').map(Number);$('#stuCal').innerHTML=stuCal(s,new Date(y,m,1));return}
+  const ep=e.target.closest('[data-editpay]');if(ep){const [i,pid]=ep.dataset.editpay.split('|');const cur=students.find(z=>z.id===i),py=cur&&(cur.payments||[]).find(z=>z.id===pid);if(!py)return;
+   askBill(cur,{p:py.p,amt:py.amt},py).then(async got=>{if(got){const np={...py,amt:got.amt,on:got.on||py.on};if(got.bill)np.bill=got.bill;else delete np.bill;
+    await saveStudent({...cur,payments:cur.payments.map(z=>z.id===pid?np:z)});render();toast('Bill updated')}showDetail(i)});return}
   const b=e.target.closest('[data-pay],[data-unpay]');if(!b)return;
   if(b.dataset.pay){const [i,p]=b.dataset.pay.split('|');markPaid(i,p);return}
   const [i,pid]=b.dataset.unpay.split('|');const cur=students.find(z=>z.id===i),py=cur&&(cur.payments||[]).find(z=>z.id===pid);if(!py)return;
@@ -1023,7 +1028,7 @@ function feeBlock(s){
  <div><small>${due.length?'Unpaid':'Next due'}</small><p>${due.length?`<b style="color:var(--bad)">${due.length} month${due.length>1?'s':''} · ${esc(money(due.reduce((c,x)=>c+x.amt,0)))}</b> (${due.map(x=>esc(monName(x.p))).join(', ')})`:nx?esc(fmtD(nx.due)):'—'}</p></div></div>
  ${due.length?`<div class="fbtns" style="margin-top:10px"><a class="mini wa" href="${esc(waLink(due[0]))}" target="_blank" rel="noopener">${ICON.chat}WhatsApp reminder</a><button class="mini ok" data-pay="${esc(s.id)}|${esc(due[0].p)}">${ICON.tick}Mark ${esc(monName(due[0].p))} paid</button></div>`:''}
  <div class="sec">Payment history</div>
- <div class="kv">${pays.length?pays.map(x=>`<div class="pay"><div>${esc(monName(x.p))} fee · ${esc(money(x.amt))}<small>Paid on ${esc(fmtD(parseD(x.on)))}${x.bill?' · Bill #'+esc(x.bill):''}</small></div><button data-unpay="${esc(s.id)}|${esc(x.id)}" aria-label="Remove this payment">×</button></div>`).join(''):'<div><p class="hint" style="margin:0">No payments recorded yet.</p></div>'}</div>`}
+ <div class="kv">${pays.length?pays.map(x=>`<div class="pay"><button class="payedit" data-editpay="${esc(s.id)}|${esc(x.id)}">${esc(monName(x.p))} fee · ${esc(money(x.amt))}<small>Paid on ${esc(fmtD(parseD(x.on)))} · ${x.bill?'Bill #'+esc(x.bill):'no bill number'} · <u>edit</u></small></button><button data-unpay="${esc(s.id)}|${esc(x.id)}" aria-label="Remove this payment">×</button></div>`).join(''):'<div><p class="hint" style="margin:0">No payments recorded yet.</p></div>'}</div>`}
 
 /* add / edit form */
 function shrink(blob){return new Promise((res,rej)=>{const url=URL.createObjectURL(blob),img=new Image();
@@ -1040,7 +1045,7 @@ function showForm(s,pre,after){
   <button class="btn dan ${photo?'':'hide'}" id="pDel">Remove photo</button></div></div>
  <input type="file" id="pFile" accept="image/*" class="hide">
  <label class="f" for="fName">Name *</label><input class="inp" id="fName" autocomplete="off" value="${esc(s.name)}">
- ${PHONE_FIELD}
+ ${PHONE_FIELD.replace('Phone numbers *','Phone numbers (optional)')}
  <label class="f" for="fCls">Class or batch</label><input class="inp" id="fCls" list="clsList" autocomplete="off" placeholder="e.g. 10-A, Evening batch" value="${esc(s.cls)}">
  <datalist id="clsList">${classes().map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
  <div class="sec" style="margin-top:20px">Fees</div>
@@ -1066,7 +1071,7 @@ function showForm(s,pre,after){
  $('#fSave').onclick=async()=>{
   const name=$('#fName').value.trim(),phones=getP(),c=$('#fCls').value.trim(),note=$('#fNote').value.trim();
   if(!name){$('#fErr').textContent='Please enter a name.';$('#fName').focus();return}
-  const pe=badPhones(phones);if(pe){$('#fErr').textContent=pe;return}
+  const pe=phones.length?badPhones(phones):'';if(pe){$('#fErr').textContent=pe;return}
   const adm=$('#fAdm').value,fee=Math.round(Number($('#fFee').value)||0);let from=$('#fFrom').value;
   if(fee>0&&!validD(adm)){$('#fErr').textContent='Please enter the admission date, so the app knows when fees are due.';$('#fAdm').focus();return}
   if(validD(adm)&&!validD(from))from=defaultFrom(adm);
@@ -1096,7 +1101,7 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.18 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
+ <p class="hint">Student Directory 1.19 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
