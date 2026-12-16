@@ -1050,7 +1050,7 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.16 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
+ <p class="hint">Student Directory 1.17 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
@@ -1103,18 +1103,36 @@ function cleanImport(r){const name=String(r?.name||'').trim();if(!name)return nu
  const adm=validD(r.admDate)?r.admDate:'';return {name,cls:String(r.cls||'').trim(),phones,admDate:adm,fee:Math.max(0,Math.round(Number(r.fee)||0)),note:String(r.note||'').trim()}}
 const dupOf=r=>students.find(s=>s.name.trim().toLowerCase()===r.name.toLowerCase()&&(!r.phones.length||phonesOf(s).some(p=>r.phones.some(q=>telOf(q.num).slice(-10)===telOf(p.num).slice(-10)))));
 $('#listFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
- let rows;try{rows=parseList(await f.text())}catch{toast('That file could not be read');return}
- if(!Array.isArray(rows)||!rows.length){toast('No students found in that file');return}
+ let rows=[],ups=[];
+ try{const t=(await f.text()).trim();if(t.startsWith('{')){const d=JSON.parse(t);rows=Array.isArray(d.students)?d.students:[];ups=Array.isArray(d.updates)?d.updates:[]}else rows=parseList(t)}
+ catch{toast('That file could not be read');return}
+ if(!rows.length&&!ups.length){toast('No students found in that file');return}
  const all=rows.map(cleanImport).filter(Boolean),dup=all.filter(dupOf),add=all.filter(r=>!dupOf(r));
+ /* updates: match an existing student by name (and class when two share a name) */
+ const low=x=>String(x||'').trim().toLowerCase();
+ const findStu=u=>{let c=students.filter(s=>low(s.name)===low(u.name)||(u.rename&&low(s.name)===low(u.rename)));if(c.length>1&&u.cls)c=c.filter(s=>low(s.cls)===low(u.cls));return c.length===1?c[0]:null};
+ const upd=ups.filter(u=>u&&u.name).map(u=>({u,s:findStu(u)})),okU=upd.filter(x=>x.s),missU=upd.filter(x=>!x.s);
+ const upLine=({u,s})=>{const bits=[];if(u.rename&&u.rename!==s.name)bits.push('rename to '+u.rename);if(Number(u.fee)>0)bits.push('fee '+money(u.fee));
+  for(const p of (u.payments||[]))bits.push(`${monName(p.p)} paid ${money(p.amt)}`);return `<div><small>${esc(s.cls||'')}</small><p><b>${esc(s.name)}</b><br>${esc(bits.join(' · '))}</p></div>`};
  openSheet(`<h2>Import student list<button class="close" aria-label="Close">×</button></h2>
- <div class="sum s2"><div class="g"><small>New students</small><b>${add.length}</b></div><div><small>Already in the app (skipped)</small><b>${dup.length}</b></div></div>
- ${add.length?`<div class="kv">${add.map(r=>`<div><small>${esc([r.cls,r.admDate?fmtD(parseD(r.admDate)):''].filter(Boolean).join(' · '))}</small><p><b>${esc(r.name)}</b>${r.phones.length?'<br>'+r.phones.map(p=>esc(p.label+' '+p.num)+(p.main?' ★':'')).join(' · '):' · <span style="color:var(--bad)">no number</span>'}${r.note?`<br><small>${esc(r.note)}</small>`:''}</p></div>`).join('')}</div>`:'<p class="hint">Everyone in this file is already in the app.</p>'}
- <div class="acts"><button class="btn" data-close>Cancel</button>${add.length?`<button class="btn pri" id="lGo">Import ${add.length} student${add.length>1?'s':''}</button>`:''}</div>`);
- if($('#lGo'))$('#lGo').onclick=async()=>{$('#lGo').disabled=true;$('#lGo').textContent='Importing…';const now=Date.now();let n=0;
-  try{for(const r of add){await saveStudent({id:crypto.randomUUID(),name:r.name,phones:r.phones,phone:mainNum({phones:r.phones}),cls:r.cls,note:r.note,photo:'',
-    admDate:r.admDate,fee:r.fee,feeFrom:r.admDate,payments:[],created:now+n,updated:now+n});n++}
-   closeSheet();render();toast(`${n} student${n>1?'s':''} imported`)}
-  catch{toast(`Stopped after ${n}. Try importing the file again; saved ones will be skipped.`);render()}};
+ <div class="sum"><div class="g"><small>New students</small><b>${add.length}</b></div><div><small>Fees to update</small><b>${okU.length}</b></div><div><small>Skipped</small><b>${dup.length+missU.length}</b></div></div>
+ ${missU.length?`<p class="hint" style="color:var(--bad)">Not found in the app, so not updated: ${esc(missU.map(x=>x.u.name).join(', '))}. Check the spelling in the app or add these by hand.</p>`:''}
+ ${okU.length?`<div class="sec">Fee updates</div><div class="kv">${okU.map(upLine).join('')}</div>`:''}
+ ${add.length?`<div class="sec">New students</div><div class="kv">${add.map(r=>`<div><small>${esc([r.cls,r.admDate?fmtD(parseD(r.admDate)):'',r.fee?'fee '+money(r.fee):''].filter(Boolean).join(' · '))}</small><p><b>${esc(r.name)}</b>${r.phones.length?'<br>'+r.phones.map(p=>esc(p.label+' '+p.num)+(p.main?' ★':'')).join(' · '):' · <span style="color:var(--bad)">no number</span>'}${r.note?`<br><small>${esc(r.note)}</small>`:''}</p></div>`).join('')}</div>`:''}
+ ${!add.length&&!okU.length?'<p class="hint">Nothing new to add or update.</p>':''}
+ <div class="acts"><button class="btn" data-close>Cancel</button>${add.length||okU.length?`<button class="btn pri" id="lGo">Import</button>`:''}</div>`);
+ const rawOf=new Map(all.map((r,k)=>[r,rows.filter(x=>x&&x.name)[k]]));
+ if($('#lGo'))$('#lGo').onclick=async()=>{$('#lGo').disabled=true;$('#lGo').textContent='Importing…';const now=Date.now(),today0=ymd(new Date());let n=0,m=0;
+  const payList=(arr,have)=>(Array.isArray(arr)?arr:[]).filter(p=>p&&/^\d{4}-\d{2}$/.test(p.p)&&Number(p.amt)>0&&!have.some(h=>h.p===p.p))
+   .map(p=>({p:p.p,amt:Math.round(Number(p.amt)),on:validD(p.on)?p.on:today0,id:crypto.randomUUID(),...(p.bill?{bill:String(p.bill)}:{})}));
+  try{for(const {u,s} of okU){const cur=students.find(z=>z.id===s.id)||s;const ns={...cur,updated:now};
+    if(u.rename)ns.name=String(u.rename).trim()||ns.name;if(Number(u.fee)>0)ns.fee=Math.round(Number(u.fee));
+    if(!validD(ns.admDate)&&validD(u.admDate))ns.admDate=u.admDate;if(!validD(ns.feeFrom)&&validD(ns.admDate))ns.feeFrom=ns.admDate;
+    ns.payments=[...(cur.payments||[]),...payList(u.payments,cur.payments||[])];await saveStudent(ns);m++}
+   for(const r of add){const raw=rawOf.get(r)||{};await saveStudent({id:crypto.randomUUID(),name:r.name,phones:r.phones,phone:mainNum({phones:r.phones}),cls:r.cls,note:r.note,photo:'',
+    admDate:r.admDate,fee:r.fee,feeFrom:r.admDate,payments:payList(raw.payments,[]),created:now+n,updated:now+n});n++}
+   closeSheet();render();toast([n?`${n} student${n>1?'s':''} added`:'',m?`${m} updated`:''].filter(Boolean).join(', '))}
+  catch{toast(`Stopped part-way (${n} added, ${m} updated). Import the file again; finished ones are skipped.`);render()}};
 };
 
 /* ---------- events ---------- */
