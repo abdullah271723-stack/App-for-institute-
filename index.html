@@ -336,9 +336,11 @@ const hasFee=s=>validD(s.admDate)&&Number(s.fee)>0;
 /* every unpaid month whose due date is on or before `until` */
 function unpaid(s,until){
  if(!hasFee(s))return[];
+ const stop=s.closed?(validD(s.closedOn)?parseD(s.closedOn):null):null;if(s.closed&&!stop)return[];
  const day=parseD(s.admDate).getDate(),from=parseD(validD(s.feeFrom)?s.feeFrom:s.admDate);
  const paid=new Set((s.payments||[]).map(x=>x.p));const out=[];let y=from.getFullYear(),m=from.getMonth();
  for(let i=0;i<600;i++){const due=dueIn(y,m,day);if(due>until)break;
+  if(stop&&due>=stop)break;
   if(due>=from&&!paid.has(pKey(due)))out.push({s,due,p:pKey(due),amt:Number(s.fee)});
   if(++m>11){m=0;y++}}
  return out}
@@ -660,6 +662,30 @@ async function markPaid(id,p,re){const s=students.find(x=>x.id===id);if(!s)retur
    if(re)re();else if(!$('#sheetWrap').classList.contains('hide'))showDetail(id);toast('Undone')})}
  catch{toast('Could not save. Try again.');back()}}
 
+/* ---------- one student's account: every month from admission ---------- */
+function showStudentBills(id){const s=students.find(z=>z.id===id);if(!s)return;
+ const pays=s.payments||[],byP=new Map(pays.map(x=>[x.p,x]));const months=[];
+ if(validD(s.admDate)){const day=parseD(s.admDate).getDate(),from=parseD(validD(s.feeFrom)?s.feeFrom:s.admDate),t=T0();
+  const stop=s.closed&&validD(s.closedOn)?parseD(s.closedOn):null;let y=from.getFullYear(),m=from.getMonth();
+  for(let i=0;i<240;i++){const due=dueIn(y,m,day);if(due>t&&!byP.has(pKey(due)))break;if(stop&&due>=stop&&!byP.has(pKey(due)))break;
+   if(due>=from||byP.has(pKey(due)))months.push({p:pKey(due),due});if(++m>11){m=0;y++}}}
+ for(const x of pays)if(!months.some(r=>r.p===x.p))months.push({p:x.p,due:parseD(x.p+'-01')});
+ months.sort((a,b)=>a.p.localeCompare(b.p));
+ const paidTot=pays.reduce((c,x)=>c+Number(x.amt||0),0),open=hasFee(s)?unpaid(s,T0()):[],pend=open.reduce((c,x)=>c+x.amt,0);
+ openSheet(`<h2>${esc(s.name)}<button class="close" aria-label="Close">×</button></h2>
+ <p class="hint" style="margin-top:-8px">${esc([s.cls,hasFee(s)?money(s.fee)+' a month':'No fee set',validD(s.admDate)?'joined '+fmtD(parseD(s.admDate)):'',s.closed?'Closed'+(validD(s.closedOn)?' from '+fmtD(parseD(s.closedOn)):''):''].filter(Boolean).join(' · '))}</p>
+ <div class="sum"><div class="g"><small>Total paid</small><b>${esc(money(paidTot))}</b></div><div class="r"><small>Pending</small><b>${esc(money(pend))}</b></div><div><small>Bills</small><b>${pays.filter(x=>x.bill).length}</b></div></div>
+ ${months.length?months.map(r=>{const x=byP.get(r.p);return x?`<button class="bill" data-sbill="${esc(x.id)}"><b class="bn">${x.bill?'#'+esc(x.bill):'—'}</b><span class="bt"><b>${esc(monName(r.p))}</b><small>Paid ${esc(fmtD(parseD(x.on)))}${x.bill?'':' · no bill number'}</small></span><b class="ba">${esc(money(x.amt))}</b></button>`:
+  `<div class="bill" style="border-color:var(--bad)"><b class="bn" style="color:var(--bad)">Due</b><span class="bt"><b>${esc(monName(r.p))}</b><small>${r.due<=T0()?'Not paid · was due '+esc(fmtD(r.due)):'Due '+esc(fmtD(r.due))}</small></span><button class="mini ok" style="flex:none;padding:0 12px" data-spay="${esc(r.p)}">${ICON.tick}Paid</button></div>`}).join(''):'<p class="hint">No admission date or payments yet.</p>'}
+ <div class="acts"><button class="btn" id="sbOpen">Student page</button></div>
+ <p class="hint">Tap a bill to change its number, amount or date.</p>`);
+ $('#sbOpen').onclick=()=>showDetail(id);
+ $('#sheet').onclick=async e=>{const pb=e.target.closest('[data-spay]');if(pb){markPaid(id,pb.dataset.spay,()=>showStudentBills(id));return}
+  const b=e.target.closest('[data-sbill]');if(!b)return;const cur=students.find(z=>z.id===id),pay=cur&&(cur.payments||[]).find(z=>z.id===b.dataset.sbill);if(!pay)return;
+  const got=await askBill(cur,{p:pay.p,amt:pay.amt},pay);if(got){const np={...pay,amt:got.amt,on:got.on||pay.on};if(got.bill)np.bill=got.bill;else delete np.bill;
+   await saveStudent({...cur,payments:cur.payments.map(z=>z.id===pay.id?np:z)});render();toast('Bill updated')}
+  showStudentBills(id)}}
+
 /* ---------- bills: every recorded payment, by bill number ---------- */
 let billQ='';
 function showBills(){
@@ -676,13 +702,10 @@ function showBills(){
  <input id="bq" class="inp" type="search" placeholder="Search bill number or name" value="${esc(billQ)}" autocomplete="off" style="margin-bottom:8px">
  <div id="bList">${withNo.filter(hit).sort(sortF).map(row).join('')||'<p class="hint">No bills found.</p>'}
  ${noNo.filter(hit).length?`<div class="sec">Paid without a bill number</div>${noNo.filter(hit).sort(sortF).map(row).join('')}`:''}</div>
- <p class="hint">Tap a bill to change its number, amount or date.</p>`);
+ <p class="hint">Tap a bill to see all bills of that student.</p>`);
  $('#bq').oninput=e=>{billQ=e.target.value;const pos=e.target.selectionStart;showBills();const b=$('#bq');b.focus();b.setSelectionRange(pos,pos)};
  $('#sheet').onclick=async e=>{const b=e.target.closest('[data-bill]');if(!b)return;const [sid,pid]=b.dataset.bill.split('|');
-  const st=students.find(z=>z.id===sid),pay=st&&(st.payments||[]).find(z=>z.id===pid);if(!pay)return;
-  const got=await askBill(st,{p:pay.p,amt:pay.amt},pay);if(got){const np={...pay,amt:got.amt,on:got.on||pay.on};if(got.bill)np.bill=got.bill;else delete np.bill;
-   await saveStudent({...st,payments:st.payments.map(z=>z.id===pid?np:z)});render();toast('Bill updated')}
-  showBills()}}
+  if(students.some(z=>z.id===sid))showStudentBills(sid)}}
 
 function setTab(t){tab=t;
  $('#tabs').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
@@ -1006,6 +1029,7 @@ function showDetail(id){const s=students.find(x=>x.id===id);if(!s)return;
  <div class="acts"><button class="btn dan" id="dDel">Delete</button><button class="btn pri" id="dEdit">Edit</button></div>`);
  $('#dEdit').onclick=()=>showForm(s);
  $('#sheet').onclick=e=>{const sm=e.target.closest('[data-sm]');if(sm){const [y,m]=sm.dataset.sm.split('|').map(Number);$('#stuCal').innerHTML=stuCal(s,new Date(y,m,1));return}
+  const ab=e.target.closest('[data-allbills]');if(ab){showStudentBills(ab.dataset.allbills);return}
   const ep=e.target.closest('[data-editpay]');if(ep){const [i,pid]=ep.dataset.editpay.split('|');const cur=students.find(z=>z.id===i),py=cur&&(cur.payments||[]).find(z=>z.id===pid);if(!py)return;
    askBill(cur,{p:py.p,amt:py.amt},py).then(async got=>{if(got){const np={...py,amt:got.amt,on:got.on||py.on};if(got.bill)np.bill=got.bill;else delete np.bill;
     await saveStudent({...cur,payments:cur.payments.map(z=>z.id===pid?np:z)});render();toast('Bill updated')}showDetail(i)});return}
@@ -1027,7 +1051,7 @@ function feeBlock(s){
  <div><small>Admission date</small><p>${esc(fmtD(a))}</p></div>
  <div><small>${due.length?'Unpaid':'Next due'}</small><p>${due.length?`<b style="color:var(--bad)">${due.length} month${due.length>1?'s':''} · ${esc(money(due.reduce((c,x)=>c+x.amt,0)))}</b> (${due.map(x=>esc(monName(x.p))).join(', ')})`:nx?esc(fmtD(nx.due)):'—'}</p></div></div>
  ${due.length?`<div class="fbtns" style="margin-top:10px"><a class="mini wa" href="${esc(waLink(due[0]))}" target="_blank" rel="noopener">${ICON.chat}WhatsApp reminder</a><button class="mini ok" data-pay="${esc(s.id)}|${esc(due[0].p)}">${ICON.tick}Mark ${esc(monName(due[0].p))} paid</button></div>`:''}
- <div class="sec">Payment history</div>
+ <div class="sec" style="display:flex;justify-content:space-between;align-items:center">Payment history<button class="btn" data-allbills="${esc(s.id)}" style="min-height:36px;font-size:13px">All bills ›</button></div>
  <div class="kv">${pays.length?pays.map(x=>`<div class="pay"><button class="payedit" data-editpay="${esc(s.id)}|${esc(x.id)}">${esc(monName(x.p))} fee · ${esc(money(x.amt))}<small>Paid on ${esc(fmtD(parseD(x.on)))} · ${x.bill?'Bill #'+esc(x.bill):'no bill number'} · <u>edit</u></small></button><button data-unpay="${esc(s.id)}|${esc(x.id)}" aria-label="Remove this payment">×</button></div>`).join(''):'<div><p class="hint" style="margin:0">No payments recorded yet.</p></div>'}</div>`}
 
 /* add / edit form */
@@ -1054,7 +1078,8 @@ function showForm(s,pre,after){
  <label class="f" for="fFrom">Count unpaid fees from</label><input class="inp" id="fFrom" type="date" value="${esc(s.feeFrom||'')}">
  <p class="hint">Months before this date are treated as already settled. Fees fall due every month on the admission day.</p>
  <label class="f" for="fNote">Note</label><textarea class="inp" id="fNote" placeholder="Parent's name, fee status, anything useful">${esc(s.note)}</textarea>
- <label class="check" style="margin-top:16px"><input type="checkbox" id="fClosed" ${s.closed?'checked':''}><span><b>Closed</b> (has left). Will not show in attendance or in missing details.</span></label>
+ <label class="check" style="margin-top:16px"><input type="checkbox" id="fClosed" ${s.closed?'checked':''}><span><b>Closed</b> (has left). Will not show in attendance or in missing details, and no fees are due from the closing date.</span></label>
+ <div id="fClosedOnBox" class="${s.closed?'':'hide'}"><label class="f" for="fClosedOn">Closed from</label><input class="inp" id="fClosedOn" type="date" value="${esc(s.closedOn||ymd(new Date()))}"></div>
  <div class="err" id="fErr"></div>
  <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn pri" id="fSave">Save</button></div>`);
  const getP=mountPhones(phonesOf(s));
@@ -1076,12 +1101,13 @@ function showForm(s,pre,after){
   if(fee>0&&!validD(adm)){$('#fErr').textContent='Please enter the admission date, so the app knows when fees are due.';$('#fAdm').focus();return}
   if(validD(adm)&&!validD(from))from=defaultFrom(adm);
   const now=Date.now();const id=s.id||crypto.randomUUID();
-  const st={id,name,phones,phone:mainNum({phones}),cls:c,note,photo,admDate:validD(adm)?adm:'',fee,feeFrom:validD(adm)?from:'',payments:s.payments||[],...($('#fClosed').checked?{closed:true}:{}),created:s.created||now,updated:now};
+  const st={id,name,phones,phone:mainNum({phones}),cls:c,note,photo,admDate:validD(adm)?adm:'',fee,feeFrom:validD(adm)?from:'',payments:s.payments||[],...($('#fClosed').checked?{closed:true,closedOn:validD($('#fClosedOn').value)?$('#fClosedOn').value:ymd(new Date())}:{}),created:s.created||now,updated:now};
   $('#fSave').disabled=true;
   try{await saveStudent(st);closeSheet();if(after)await after(st);render();if(!after)toast(isNew?'Saved':'Updated')}
   catch(e){$('#fErr').textContent='Could not save. The phone may be out of space.';$('#fSave').disabled=false}};
  let fromTouched=!!s.feeFrom;$('#fFrom').oninput=()=>{fromTouched=true};
  $('#fAdm').onchange=()=>{const v=$('#fAdm').value;if(validD(v)&&!fromTouched)$('#fFrom').value=defaultFrom(v)};
+ $('#fClosed').onchange=e=>$('#fClosedOnBox').classList.toggle('hide',!e.target.checked);
  if(isNew)setTimeout(()=>$('#fName')?.focus(),250);
 }
 
@@ -1101,7 +1127,7 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.19 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
+ <p class="hint">Student Directory 1.20 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
@@ -1158,11 +1184,13 @@ $('#listFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if
  try{const t=(await f.text()).trim();if(t.startsWith('{')){const d=JSON.parse(t);rows=Array.isArray(d.students)?d.students:[];ups=Array.isArray(d.updates)?d.updates:[]}else rows=parseList(t)}
  catch{toast('That file could not be read');return}
  if(!rows.length&&!ups.length){toast('No students found in that file');return}
- const all=rows.map(cleanImport).filter(Boolean),dup=all.filter(dupOf),add=all.filter(r=>!dupOf(r));
  /* updates: match an existing student by name (and class when two share a name) */
  const low=x=>String(x||'').trim().toLowerCase();
  const findStu=u=>{let c=students.filter(s=>low(s.name)===low(u.name)||(u.rename&&low(s.name)===low(u.rename)));if(c.length>1&&u.cls)c=c.filter(s=>low(s.cls)===low(u.cls));return c.length===1?c[0]:null};
- const addNames=new Set(add.map(r=>low(r.name)));const upd=ups.filter(u=>u&&u.name).map(u=>({u,s:findStu(u)})),okU=upd.filter(x=>x.s),missU=upd.filter(x=>!x.s&&!addNames.has(low(x.u.name)));
+ const renamed=new Set(ups.filter(u=>u&&u.rename&&findStu(u)).map(u=>low(u.rename)));
+ const isDup=r=>dupOf(r)||renamed.has(low(r.name));
+ const all=rows.map(cleanImport).filter(Boolean),dup=all.filter(isDup),add=all.filter(r=>!isDup(r));
+ const addNames=new Set(add.map(r=>low(r.name)));const upd=ups.filter(u=>u&&u.name).map(u=>({u,s:findStu(u)})),okU=upd.filter(x=>x.s),missU=upd.filter(x=>!x.s&&!addNames.has(low(x.u.name))&&!(x.u.rename&&addNames.has(low(x.u.rename))));
  const upLine=({u,s})=>{const bits=[];if(u.rename&&u.rename!==s.name)bits.push('rename to '+u.rename);if(Number(u.fee)>0)bits.push('fee '+money(u.fee));
   for(const p of (u.payments||[]))bits.push(`${monName(p.p)} paid ${money(p.amt)}`);return `<div><small>${esc(s.cls||'')}</small><p><b>${esc(s.name)}</b><br>${esc(bits.join(' · '))}</p></div>`};
  openSheet(`<h2>Import student list<button class="close" aria-label="Close">×</button></h2>
@@ -1180,6 +1208,8 @@ $('#listFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if
     admDate:r.admDate,fee:r.fee,feeFrom:r.admDate,payments:payList(raw.payments,[]),created:now+n,updated:now+n});n++}
    for(const {u} of upd){const s=findStu(u);if(!s)continue;const cur=s;const ns={...cur,updated:now};
     if(validD(u.adm)){ns.admDate=u.adm;ns.feeFrom=u.adm}
+    if(u.closed===true){ns.closed=true;if(validD(u.closedOn))ns.closedOn=u.closedOn}else if(u.closed===false){delete ns.closed;delete ns.closedOn}
+    if(u.note)ns.note=[cur.note,u.note].filter(Boolean).filter((v,k,a)=>a.indexOf(v)===k).join(' · ');
     if(u.rename)ns.name=String(u.rename).trim()||ns.name;if(Number(u.fee)>0)ns.fee=Math.round(Number(u.fee));
     if(!validD(ns.admDate)&&validD(u.admDate))ns.admDate=u.admDate;if(!validD(ns.feeFrom)&&validD(ns.admDate))ns.feeFrom=ns.admDate;
     const fix=(cur.payments||[]).map(h=>{const q=(u.payments||[]).find(z=>z&&z.p===h.p&&Number(z.amt)>0);return q?{...h,amt:Math.round(Number(q.amt)),...(q.bill?{bill:String(q.bill)}:{})}:h});
