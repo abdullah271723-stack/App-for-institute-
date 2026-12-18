@@ -1127,7 +1127,7 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.20 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
+ <p class="hint">Student Directory 1.21 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
@@ -1192,7 +1192,8 @@ $('#listFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if
  const all=rows.map(cleanImport).filter(Boolean),dup=all.filter(isDup),add=all.filter(r=>!isDup(r));
  const addNames=new Set(add.map(r=>low(r.name)));const upd=ups.filter(u=>u&&u.name).map(u=>({u,s:findStu(u)})),okU=upd.filter(x=>x.s),missU=upd.filter(x=>!x.s&&!addNames.has(low(x.u.name))&&!(x.u.rename&&addNames.has(low(x.u.rename))));
  const upLine=({u,s})=>{const bits=[];if(u.rename&&u.rename!==s.name)bits.push('rename to '+u.rename);if(Number(u.fee)>0)bits.push('fee '+money(u.fee));
-  for(const p of (u.payments||[]))bits.push(`${monName(p.p)} paid ${money(p.amt)}`);return `<div><small>${esc(s.cls||'')}</small><p><b>${esc(s.name)}</b><br>${esc(bits.join(' · '))}</p></div>`};
+  for(const p of (u.payments||[]))bits.push(`${monName(p.p)} paid${Number(p.amt)>0?' '+money(p.amt):''}${p.bill?' #'+p.bill:''}`);
+  for(const r of (u.removePayments||[]))bits.push(`${monName(r)} marked unpaid`);return `<div><small>${esc(s.cls||'')}</small><p><b>${esc(s.name)}</b><br>${esc(bits.join(' · '))}</p></div>`};
  openSheet(`<h2>Import student list<button class="close" aria-label="Close">×</button></h2>
  <div class="sum"><div class="g"><small>New students</small><b>${add.length}</b></div><div><small>Fees to update</small><b>${okU.length}</b></div><div><small>Skipped</small><b>${dup.length+missU.length}</b></div></div>
  ${missU.length?`<p class="hint" style="color:var(--bad)">Not found in the app, so not updated: ${esc(missU.map(x=>x.u.name).join(', '))}. Check the spelling in the app or add these by hand.</p>`:''}
@@ -1202,7 +1203,7 @@ $('#listFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if
  <div class="acts"><button class="btn" data-close>Cancel</button>${add.length||okU.length?`<button class="btn pri" id="lGo">Import</button>`:''}</div>`);
  const rawOf=new Map(all.map((r,k)=>[r,rows.filter(x=>x&&x.name)[k]]));
  if($('#lGo'))$('#lGo').onclick=async()=>{$('#lGo').disabled=true;$('#lGo').textContent='Importing…';const now=Date.now(),today0=ymd(new Date());let n=0,m=0;
-  const payList=(arr,have)=>(Array.isArray(arr)?arr:[]).filter(p=>p&&/^\d{4}-\d{2}$/.test(p.p)&&Number(p.amt)>0&&!have.some(h=>h.p===p.p))
+  const payList=(arr,have,fee)=>(Array.isArray(arr)?arr:[]).map(p=>p&&!(Number(p.amt)>0)&&Number(fee)>0?{...p,amt:Number(fee)}:p).filter(p=>p&&/^\d{4}-\d{2}$/.test(p.p)&&Number(p.amt)>0&&!have.some(h=>h.p===p.p))
    .map(p=>({p:p.p,amt:Math.round(Number(p.amt)),on:validD(p.on)?p.on:today0,id:crypto.randomUUID(),...(p.bill?{bill:String(p.bill)}:{})}));
   try{for(const r of add){const raw=rawOf.get(r)||{};await saveStudent({id:crypto.randomUUID(),name:r.name,phones:r.phones,phone:mainNum({phones:r.phones}),cls:r.cls,note:r.note,photo:'',
     admDate:r.admDate,fee:r.fee,feeFrom:r.admDate,payments:payList(raw.payments,[]),created:now+n,updated:now+n});n++}
@@ -1212,8 +1213,9 @@ $('#listFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if
     if(u.note)ns.note=[cur.note,u.note].filter(Boolean).filter((v,k,a)=>a.indexOf(v)===k).join(' · ');
     if(u.rename)ns.name=String(u.rename).trim()||ns.name;if(Number(u.fee)>0)ns.fee=Math.round(Number(u.fee));
     if(!validD(ns.admDate)&&validD(u.admDate))ns.admDate=u.admDate;if(!validD(ns.feeFrom)&&validD(ns.admDate))ns.feeFrom=ns.admDate;
-    const fix=(cur.payments||[]).map(h=>{const q=(u.payments||[]).find(z=>z&&z.p===h.p&&Number(z.amt)>0);return q?{...h,amt:Math.round(Number(q.amt)),...(q.bill?{bill:String(q.bill)}:{})}:h});
-    ns.payments=[...fix,...payList(u.payments,fix)];await saveStudent(ns);m++}
+    const rm=new Set(Array.isArray(u.removePayments)?u.removePayments:[]);
+    const fix=(cur.payments||[]).filter(h=>!rm.has(h.p)).map(h=>{const q=(u.payments||[]).find(z=>z&&z.p===h.p&&Number(z.amt)>0);return q?{...h,amt:Math.round(Number(q.amt)),...(q.bill?{bill:String(q.bill)}:{})}:h});
+    ns.payments=[...fix,...payList(u.payments,fix,ns.fee)];await saveStudent(ns);m++}
    closeSheet();render();toast([n?`${n} student${n>1?'s':''} added`:'',m?`${m} updated`:''].filter(Boolean).join(', '))}
   catch{toast(`Stopped part-way (${n} added, ${m} updated). Import the file again; finished ones are skipped.`);render()}};
 };
