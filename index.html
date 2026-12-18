@@ -566,7 +566,7 @@ function renderFees(){
  const over=all.filter(x=>x.due<t),tod=all.filter(x=>+x.due===+t),up=all.filter(x=>x.due>t);
  const n=over.length+tod.length,b=$('#feeBadge');b.textContent=n>99?'99+':n;b.classList.toggle('hide',!n);
  if(tab!=='fees')return;
- const got=students.reduce((a,s)=>a+(s.payments||[]).filter(x=>x.on.startsWith(ym)).reduce((c,x)=>c+Number(x.amt||0),0),0);
+ const got=students.reduce((a,s)=>a+(s.payments||[]).filter(x=>x.p===ym).reduce((c,x)=>c+Number(x.amt||0),0),0);
  const pend=[...over,...tod].reduce((a,x)=>a+x.amt,0);
  const later=students.flatMap(s=>unpaid(s,mEnd)).filter(x=>x.due>t).reduce((a,x)=>a+x.amt,0);
  const noFee=students.filter(s=>!hasFee(s)).length;
@@ -687,22 +687,31 @@ function showStudentBills(id){const s=students.find(z=>z.id===id);if(!s)return;
   showStudentBills(id)}}
 
 /* ---------- bills: every recorded payment, by bill number ---------- */
-let billQ='';
+let billQ='',billM=null;
 function showBills(){
+ if(!billM)billM=pKey(T0());
  const all=students.flatMap(st=>(st.payments||[]).map(x=>({st,x}))),withNo=all.filter(r=>r.x.bill),noNo=all.filter(r=>!r.x.bill);
  const cnt={};for(const r of withNo)cnt[r.x.bill]=(cnt[r.x.bill]||0)+1;const dups=Object.keys(cnt).filter(k=>cnt[k]>1);
- const q=billQ.trim().toLowerCase();const hit=r=>!q||String(r.x.bill||'').toLowerCase().includes(q)||r.st.name.toLowerCase().includes(q);
+ const q=billQ.trim().toLowerCase();const allM=billM==='all';
+ const hit=r=>q?(String(r.x.bill||'').toLowerCase().includes(q)||r.st.name.toLowerCase().includes(q)):(allM||r.x.p===billM);
  const sortF=(a,b)=>(billNum(b.x.bill)||0)-(billNum(a.x.bill)||0)||b.x.on.localeCompare(a.x.on);
- const ym=pKey(T0()),monTot=all.filter(r=>r.x.on.startsWith(ym)).reduce((c,r)=>c+Number(r.x.amt||0),0);
+ const inM=all.filter(r=>allM||r.x.p===billM),monTot=inM.reduce((c,r)=>c+Number(r.x.amt||0),0);
+ const mons=[...new Set(all.map(r=>r.x.p).concat(pKey(T0())))].sort(),mi=mons.indexOf(billM);
+ const mLabel=allM?'All months':monName(billM);
  const row=r=>`<button class="bill" data-bill="${esc(r.st.id)}|${esc(r.x.id)}"><b class="bn ${cnt[r.x.bill]>1?'dup':''}">${r.x.bill?'#'+esc(r.x.bill):'—'}</b>
   <span class="bt"><b>${esc(r.st.name)}</b><small>${esc(monName(r.x.p))} fee · paid ${esc(fmtD(parseD(r.x.on)))}</small></span><b class="ba">${esc(money(r.x.amt))}</b></button>`;
  openSheet(`<h2>Bills<button class="close" aria-label="Close">×</button></h2>
- <div class="sum"><div><small>Bills</small><b>${withNo.length}</b></div><div class="g"><small>Paid in ${esc(MON[T0().getMonth()])}</small><b>${esc(money(monTot))}</b></div><div><small>Next bill no.</small><b>${esc(nextBill()||'—')}</b></div></div>
+ <div class="calhead" style="margin-top:0"><button class="ib2" id="bmPrev" aria-label="Previous month" ${allM||mi<=0?'disabled':''}>‹</button><b>${esc(mLabel)}</b><button class="ib2" id="bmNext" aria-label="Next month" ${allM||mi>=mons.length-1?'disabled':''}>›</button></div>
+ <div class="fchips" id="bmChips"><button data-bm="cur" class="${allM?'':'on'}">By month</button><button data-bm="all" class="${allM?'on':''}">All months</button></div>
+ <div class="sum"><div><small>Bills ${allM?'':'in '+esc(MON[+billM.slice(5)-1]||'')}</small><b>${inM.filter(r=>r.x.bill).length}</b></div><div class="g"><small>Received</small><b>${esc(money(monTot))}</b></div><div><small>Next bill no.</small><b>${esc(nextBill()||'—')}</b></div></div>
  ${dups.length?`<p class="hint" style="color:var(--bad)">Bill number used twice: ${esc(dups.join(', '))}. Tap a bill to fix it.</p>`:''}
  <input id="bq" class="inp" type="search" placeholder="Search bill number or name" value="${esc(billQ)}" autocomplete="off" style="margin-bottom:8px">
- <div id="bList">${withNo.filter(hit).sort(sortF).map(row).join('')||'<p class="hint">No bills found.</p>'}
+ <div id="bList">${withNo.filter(hit).sort(sortF).map(row).join('')||`<p class="hint">${q?'No bills found.':'No bills in '+esc(mLabel)+'.'}</p>`}
  ${noNo.filter(hit).length?`<div class="sec">Paid without a bill number</div>${noNo.filter(hit).sort(sortF).map(row).join('')}`:''}</div>
  <p class="hint">Tap a bill to see all bills of that student.</p>`);
+ $('#bmPrev').onclick=()=>{if(mi>0){billM=mons[mi-1];showBills()}};
+ $('#bmNext').onclick=()=>{if(mi<mons.length-1){billM=mons[mi+1];showBills()}};
+ $('#bmChips').onclick=e=>{const c=e.target.closest('[data-bm]');if(!c)return;billM=c.dataset.bm==='all'?'all':pKey(T0());showBills()};
  $('#bq').oninput=e=>{billQ=e.target.value;const pos=e.target.selectionStart;showBills();const b=$('#bq');b.focus();b.setSelectionRange(pos,pos)};
  $('#sheet').onclick=async e=>{const b=e.target.closest('[data-bill]');if(!b)return;const [sid,pid]=b.dataset.bill.split('|');
   if(students.some(z=>z.id===sid))showStudentBills(sid)}}
@@ -1127,7 +1136,7 @@ async function showSettings(){
   <select class="inp" id="sAl">${[[0,'Right away'],[60,'1 minute'],[300,'5 minutes'],[900,'15 minutes']].map(([v,t])=>`<option value="${v}" ${v==al?'selected':''}>${t}</option>`).join('')}</select></div>
  <div class="sec">Fee reminders</div>
  <label class="f" for="sSign">Your name at the end of WhatsApp reminders (optional)</label><input class="inp" id="sSign" autocomplete="off" value="${esc(signName)}">
- <p class="hint">Student Directory 1.21 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
+ <p class="hint">Student Directory 1.22 · Your data stays on this phone, plus the encrypted backup files you save to Drive.</p>`);
  $('#sSign').onchange=e=>{signName=e.target.value.trim();setMeta('sign',signName)};
  $('#sExp').onclick=exportBackup;
  $('#sImp').onclick=()=>$('#importFile').click();
@@ -1214,7 +1223,7 @@ $('#listFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if
     if(u.rename)ns.name=String(u.rename).trim()||ns.name;if(Number(u.fee)>0)ns.fee=Math.round(Number(u.fee));
     if(!validD(ns.admDate)&&validD(u.admDate))ns.admDate=u.admDate;if(!validD(ns.feeFrom)&&validD(ns.admDate))ns.feeFrom=ns.admDate;
     const rm=new Set(Array.isArray(u.removePayments)?u.removePayments:[]);
-    const fix=(cur.payments||[]).filter(h=>!rm.has(h.p)).map(h=>{const q=(u.payments||[]).find(z=>z&&z.p===h.p&&Number(z.amt)>0);return q?{...h,amt:Math.round(Number(q.amt)),...(q.bill?{bill:String(q.bill)}:{})}:h});
+    const fix=(cur.payments||[]).filter(h=>!rm.has(h.p)).map(h=>{const q=(u.payments||[]).find(z=>z&&z.p===h.p&&Number(z.amt)>0);return q?{...h,amt:Math.round(Number(q.amt)),...(q.bill?{bill:String(q.bill)}:{}),...(validD(q.on)?{on:q.on}:{})}:h});
     ns.payments=[...fix,...payList(u.payments,fix,ns.fee)];await saveStudent(ns);m++}
    closeSheet();render();toast([n?`${n} student${n>1?'s':''} added`:'',m?`${m} updated`:''].filter(Boolean).join(', '))}
   catch{toast(`Stopped part-way (${n} added, ${m} updated). Import the file again; finished ones are skipped.`);render()}};
@@ -1238,7 +1247,7 @@ $('#cNext').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1);r
 $('#attView').onclick=e=>{const w=e.target.closest('[data-w]');if(w){attWho=w.dataset.w;renderAttTab();return}
  if(e.target.closest('#tAdd')){showTeacherForm();return}const tw=e.target.closest('[data-tid]');if(tw){showTeacher(tw.dataset.tid);return}
  const d=e.target.closest('[data-day]');if(d){showDay(d.dataset.day);return}const ed=e.target.closest('[data-edit]');if(ed)editRec(ed.dataset.edit)};
-$('#feesView').onclick=e=>{if(e.target.closest('#fProfit')){showProfit();return}if(e.target.closest('#fMonth')){fmQ='';showFeeMonth();return}if(e.target.closest('#fBills')){billQ='';showBills();return}const pay=e.target.closest('[data-pay]');if(pay){const [i,p]=pay.dataset.pay.split('|');markPaid(i,p);return}
+$('#feesView').onclick=e=>{if(e.target.closest('#fProfit')){showProfit();return}if(e.target.closest('#fMonth')){fmQ='';showFeeMonth();return}if(e.target.closest('#fBills')){billQ='';billM=null;showBills();return}const pay=e.target.closest('[data-pay]');if(pay){const [i,p]=pay.dataset.pay.split('|');markPaid(i,p);return}
  const w=e.target.closest('.who');if(w)showDetail(w.dataset.id)};
 $('#btnSettings').onclick=showSettings;
 $('#btnLock').onclick=lock;
